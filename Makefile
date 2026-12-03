@@ -24,12 +24,12 @@ IN_FLUTTER_TTY = $(RUN) -it -v $(FLUTTER_HOME_VOLUME):/home/dev $(FLUTTER_IMAGE)
 
 .PHONY: help images image-dart image-flutter image-emulator test test-core test-cli test-app test-bench test-app-bench \
 	test-android-bench cli apk apk-release linux icons shell-dart shell-flutter run-dart run-flutter bench-up bench-down clean require-signing \
-	promo promo-up promo-shots promo-feature
+	promo promo-up promo-shots promo-feature promo-store
 
 help:
 	@echo "Targets: test test-core test-cli test-app test-bench test-app-bench test-android-bench cli apk apk-release linux icons"
 	@echo "         shell-dart shell-flutter run-dart CMD=... run-flutter CMD=... bench-up bench-down images clean"
-	@echo "         promo promo-up promo-shots promo-feature"
+	@echo "         promo promo-up promo-shots promo-feature promo-store"
 
 images: image-dart image-flutter
 
@@ -156,11 +156,15 @@ promo-up: promo
 promo-shots: image-flutter
 	$(IN_FLUTTER) bash -ec 'cd app; flutter test --dart-define=PROMO_SHOTS=1 test/promo/promo_screenshots_test.dart'
 	docker run --rm -e HOST_UID=$(HOST_UID) -e HOST_GID=$(HOST_GID) -v "$(CURDIR)":/work -w /work alpine:3.22 tool/promo_jpg.sh
-	@$(MAKE) --no-print-directory promo-feature
+	@$(MAKE) --no-print-directory promo-feature promo-store
 
 # Play Store feature graphic; it embeds promo/images/run-dark.jpg, so promo-shots renders it again.
 promo-feature:
 	docker run --rm -e HOST_UID=$(HOST_UID) -e HOST_GID=$(HOST_GID) -v "$(CURDIR)":/work -w /work alpine:3.22 tool/promo_feature.sh
+
+# Captioned 1080x1920 Play Store screenshots in build/promo-store, from the PNGs promo-shots rendered.
+promo-store:
+	docker run --rm -e HOST_UID=$(HOST_UID) -e HOST_GID=$(HOST_GID) -v "$(CURDIR)":/work -w /work alpine:3.22 tool/promo_store.sh
 
 clean:
 	rm -rf build app/build

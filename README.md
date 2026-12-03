@@ -33,7 +33,7 @@ The server needs Dropbear in its initramfs, started with `cryptroot-unlock` as t
 
 ## Install
 
-There are no published releases yet; build from source. Docker is the only requirement:
+Android builds are published in the manzari.dev F-Droid repository, linked from the [landing page](https://luksremoteunlocker.manzari.dev); the Google Play listing is in testing. To build from source, Docker is the only requirement:
 
 ```sh
 make apk-release   # signed Android APK, needs app/android/key.properties
@@ -75,12 +75,13 @@ Everything runs in Docker (`tool/Dockerfile.dart`, `tool/Dockerfile.flutter`, `t
 | `make promo` / `promo-up` | Builds the landing page image, or builds and serves it on `localhost:8888` |
 | `make promo-shots` | Renders the app's screens in widget tests and writes them to `promo/images` |
 | `make promo-feature` | Renders `promo/feature-graphic.svg` into the Play Store feature graphic, `promo/images/feature-graphic.png` |
+| `make promo-store` | Puts the screens of `promo-shots` on captioned 1080x1920 canvases for the Play Store listing, in `build/promo-store` |
 
 ## Landing page
 
 [luksremoteunlocker.manzari.dev](https://luksremoteunlocker.manzari.dev) is built from `promo/` by the apppage engine, a copy of which is in `promo/engine`: texts in `promo/i18n/en.yml`, links and Impressum data in `promo/_config.yml`, colours in `promo/brand.css`, and the privacy policy and terms from `promo/engrossify.yaml`. `promo/compose.yaml` is the deployment and names the one secret its build needs.
 
-Android blocks screenshots of the app, so the images on the page are the real screens rendered by `make promo-shots` with made-up hosts.
+Android blocks screenshots of the app, so the images on the page are the real screens rendered by `make promo-shots` with made-up hosts. The same run renders the Play Store screenshots; their captions are in `tool/promo_store.sh`.
 
 ## License
 

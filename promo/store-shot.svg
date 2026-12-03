@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1080 1920" width="1080" height="1920">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#22355c"/>
+      <stop offset="1" stop-color="#0e1730"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="540" cy="1200" r="700" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#7fd6c2" stop-opacity=".2"/>
+      <stop offset="1" stop-color="#7fd6c2" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="blur" x="-20%" y="-10%" width="140%" height="120%">
+      <feGaussianBlur stdDeviation="24"/>
+    </filter>
+    <clipPath id="screen">
+      <rect x="120" y="440" width="840" height="1885" rx="64"/>
+    </clipPath>
+  </defs>
+
+  <rect width="1080" height="1920" fill="url(#bg)"/>
+  <rect width="1080" height="1920" fill="url(#glow)"/>
+
+  <g font-family="Inter Display" font-weight="800" font-size="92" letter-spacing="-2">
+    <text x="72" y="148" fill="#ffffff">@L1@</text>
+    <text x="72" y="248" fill="#f5b83d">@L2@</text>
+  </g>
+  <text x="72" y="326" font-family="Inter" font-weight="500" font-size="32" fill="#c3cee6">@SUB@</text>
+
+  <rect x="116" y="450" width="848" height="1885" rx="76" fill="#050912" opacity=".6" filter="url(#blur)"/>
+  <rect x="104" y="424" width="872" height="1917" rx="78" fill="#0a1124" stroke="#4a5f8f" stroke-width="3"/>
+  <image href="@IMG@" x="120" y="440" width="840" height="1885" preserveAspectRatio="xMidYMin slice" clip-path="url(#screen)"/>
+</svg>
