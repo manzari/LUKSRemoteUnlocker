@@ -7,6 +7,17 @@ import 'ui/shell.dart';
 import 'ui/vault/setup_screen.dart';
 import 'vault/vault_controller.dart';
 
+/// The navy of the logo and the landing page (promo/brand.css).
+const _brand = Color(0xFF22355C);
+
+ThemeData _theme(Brightness brightness) => ThemeData(
+  colorScheme: ColorScheme.fromSeed(
+    seedColor: _brand,
+    brightness: brightness,
+    dynamicSchemeVariant: DynamicSchemeVariant.fidelity,
+  ),
+);
+
 class LuksRemoteUnlockerApp extends ConsumerStatefulWidget {
   const LuksRemoteUnlockerApp({super.key});
 
@@ -46,11 +57,8 @@ class _AppState extends ConsumerState<LuksRemoteUnlockerApp> {
   @override
   Widget build(BuildContext context) => MaterialApp(
     title: 'LUKS Remote Unlocker',
-    theme: ThemeData(colorSchemeSeed: Colors.indigo),
-    darkTheme: ThemeData(
-      colorSchemeSeed: Colors.indigo,
-      brightness: Brightness.dark,
-    ),
+    theme: _theme(Brightness.light),
+    darkTheme: _theme(Brightness.dark),
     builder: (context, child) => Listener(
       behavior: HitTestBehavior.translucent,
       onPointerDown: (_) => ref.read(vaultControllerProvider.notifier).touch(),
