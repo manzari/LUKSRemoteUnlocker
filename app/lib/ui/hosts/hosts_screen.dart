@@ -7,9 +7,10 @@ import '../../run/run_controller.dart';
 import '../../run/run_providers.dart';
 import '../common/async_body.dart';
 import '../common/messages.dart';
-import '../help/setup_help_screen.dart';
+import '../help/help_screen.dart';
 import '../run/run_screen.dart';
 import '../vault/unlock.dart';
+import 'getting_started.dart';
 import 'host_form_screen.dart';
 
 class HostsScreen extends ConsumerWidget {
@@ -23,11 +24,11 @@ class HostsScreen extends ConsumerWidget {
         title: const Text('Hosts'),
         actions: [
           IconButton(
-            tooltip: 'Server setup help',
+            tooltip: 'Help',
             icon: const Icon(Icons.help_outline),
             onPressed: () => Navigator.push(
               context,
-              MaterialPageRoute<void>(builder: (_) => const SetupHelpScreen()),
+              MaterialPageRoute<void>(builder: (_) => const HelpScreen()),
             ),
           ),
           const VaultLockButton(),
@@ -43,7 +44,8 @@ class HostsScreen extends ConsumerWidget {
       ),
       body: AsyncBody(
         value: hosts,
-        empty: 'No hosts yet. Add the servers you want to unlock.',
+        empty: 'No hosts yet.',
+        emptyChild: const GettingStarted(),
         builder: _HostList.new,
       ),
     );

@@ -9,37 +9,38 @@ import '../secrets/secret_detail_screen.dart';
 import '../secrets/secret_form_screen.dart';
 import '../vault/unlock.dart';
 
+/// Asks whether to generate or import a key, then opens that screen.
+Future<void> addSshKey(BuildContext context) async {
+  final choice = await showModalBottomSheet<String>(
+    context: context,
+    builder: (context) => SafeArea(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ListTile(
+            leading: const Icon(Icons.auto_awesome),
+            title: const Text('Generate Ed25519 key'),
+            onTap: () => Navigator.pop(context, 'generate'),
+          ),
+          ListTile(
+            leading: const Icon(Icons.file_open_outlined),
+            title: const Text('Import existing key'),
+            subtitle: const Text('OpenSSH, PEM RSA or EC private key'),
+            onTap: () => Navigator.pop(context, 'import'),
+          ),
+        ],
+      ),
+    ),
+  );
+  if (choice == null || !context.mounted) return;
+  await _open(
+    context,
+    choice == 'generate' ? const KeyGenerateScreen() : const KeyImportScreen(),
+  );
+}
+
 class CredentialsScreen extends ConsumerWidget {
   const CredentialsScreen({super.key});
-
-  Future<void> _addKey(BuildContext context) async {
-    final choice = await showModalBottomSheet<String>(
-      context: context,
-      builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.auto_awesome),
-              title: const Text('Generate Ed25519 key'),
-              onTap: () => Navigator.pop(context, 'generate'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.file_open_outlined),
-              title: const Text('Import existing key'),
-              subtitle: const Text('OpenSSH, PEM RSA or EC private key'),
-              onTap: () => Navigator.pop(context, 'import'),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (choice == null || !context.mounted) return;
-    await _open(
-      context,
-      choice == 'generate' ? const KeyGenerateScreen() : const KeyImportScreen(),
-    );
-  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -57,7 +58,7 @@ class CredentialsScreen extends ConsumerWidget {
           _SectionHeader(
             title: 'SSH keys',
             addLabel: 'Add key',
-            onAdd: () => _addKey(context),
+            onAdd: () => addSshKey(context),
           ),
           ..._section(
             keys,

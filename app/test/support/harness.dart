@@ -243,6 +243,17 @@ final class FakePlatformServices implements PlatformServices {
     if (linksOpen) openedLinks.add(url);
     return linksOpen;
   }
+
+  final appShares = <String>[];
+
+  @override
+  Future<void> shareApp(String text) async => appShares.add(text);
+
+  /// How often the app was sent to the background.
+  int backgrounded = 0;
+
+  @override
+  Future<void> moveToBackground() async => backgrounded++;
 }
 
 final class TestApp {

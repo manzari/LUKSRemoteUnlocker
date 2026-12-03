@@ -2,7 +2,9 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:file_selector/file_selector.dart';
-import 'package:flutter/services.dart' show PlatformException;
+import 'package:flutter/services.dart'
+    show PlatformException, SystemNavigator;
+import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -22,8 +24,14 @@ abstract interface class PlatformServices {
   /// Save dialog on desktop, share sheet on mobile; false when cancelled.
   Future<bool> saveConfigFile(String fileName, Uint8List bytes);
 
-  /// Opens [url] in the browser; false when nothing on the device can.
+  /// Opens [url] in the browser or mail app; false when nothing on the device can.
   Future<bool> openLink(Uri url);
+
+  /// Share sheet with a line about the app and its link; never app data.
+  Future<void> shareApp(String text);
+
+  /// Leaves the app without ending its engine, so a run goes on.
+  Future<void> moveToBackground();
 }
 
 /// Larger files cannot be SSH private keys.
@@ -76,6 +84,21 @@ final class PluginPlatformServices implements PlatformServices {
       return await launchUrl(url, mode: LaunchMode.externalApplication);
     } on PlatformException {
       return false;
+    }
+  }
+
+  @override
+  Future<void> shareApp(String text) => SharePlus.instance.share(
+    ShareParams(text: text, subject: 'LUKS Remote Unlocker'),
+  );
+
+  @override
+  Future<void> moveToBackground() async {
+    // Finishing the activity (back on Android 11 and older) would end the run.
+    if (Platform.isAndroid) {
+      FlutterForegroundTask.minimizeApp();
+    } else {
+      await SystemNavigator.pop();
     }
   }
 

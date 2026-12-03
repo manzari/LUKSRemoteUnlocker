@@ -260,22 +260,51 @@ void main() {
     );
   });
 
-  testWidgets('setup help shows the server-side advice', (tester) async {
-    await pumpApp(tester);
-    await tester.tap(find.byTooltip('Server setup help'));
+  testWidgets('share, feedback and source code use the public addresses', (
+    tester,
+  ) async {
+    const feedback =
+        'mailto:mail@manzari.dev'
+        '?subject=LUKS%20Remote%20Unlocker%20$appVersion%20feedback';
+    final app = await pumpApp(tester);
+    await openTab(tester, 'Settings');
+    await tester.tap(find.text('Share app'));
+    await tester.tap(find.text('Send feedback'));
+    await tester.tap(find.text('Source code'));
+    await tester.pumpAndSettle();
+    expect(app.services.appShares, [
+      endsWith(': https://luksremoteunlocker.manzari.dev/'),
+    ]);
+    expect(app.services.openedLinks.map((u) => '$u'), [
+      feedback,
+      'https://git.hauptstadt.monster/manzari/luksremoteunlocker',
+    ]);
+
+    app.services.linksOpen = false;
+    await tester.tap(find.text('Send feedback'));
     await tester.pumpAndSettle();
     expect(
-      find.text(
-        'DROPBEAR_OPTIONS="-p 2222 -s -j -k -I 180 -c cryptroot-unlock"',
-      ),
+      find.text('No email app found. Write to mail@manzari.dev.'),
       findsOneWidget,
     );
-    expect(
-      find.text(
-        'dropbearkey -y -f /etc/dropbear/initramfs/dropbear_ed25519_host_key',
-      ),
-      findsOneWidget,
-    );
+  });
+
+  testWidgets('help shows every command of docs/server-setup.md', (
+    tester,
+  ) async {
+    final doc = File('../docs/server-setup.md').readAsStringSync();
+    final commands = [
+      for (final m in RegExp(r'```sh\n(.*?)\n```', dotAll: true).allMatches(doc))
+        m.group(1)!,
+    ];
+    expect(commands, isNotEmpty);
+
+    await pumpApp(tester);
+    await tester.tap(find.byTooltip('Help'));
+    await tester.pumpAndSettle();
+    for (final command in commands) {
+      expect(find.text(command), findsOneWidget, reason: command);
+    }
     expect(
       find.textContaining('dedicated passphrase in its own LUKS key slot'),
       findsOneWidget,
@@ -284,5 +313,6 @@ void main() {
       find.textContaining('separate SSH key on each device'),
       findsOneWidget,
     );
+    expect(find.text('Host key mismatch'), findsOneWidget);
   });
 }

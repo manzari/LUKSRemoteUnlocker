@@ -11,7 +11,7 @@ import '../../vault/vault_controller.dart';
 import '../../version.dart';
 import '../common/messages.dart';
 import '../common/password_fields.dart';
-import '../help/setup_help_screen.dart';
+import '../help/help_screen.dart';
 import '../profiles/profiles_screen.dart';
 import '../vault/unlock.dart';
 import 'import_summary_dialog.dart';
@@ -24,7 +24,27 @@ String exportFileName(DateTime d) =>
 /// "1 host", "2 hosts".
 String countOf(int n, String noun) => '$n $noun${n == 1 ? '' : 's'}';
 
-/// Legal pages of the landing page (promo/).
+/// The landing page (promo/), with every download channel.
+final appUrl = Uri.https('luksremoteunlocker.manzari.dev', '/');
+final shareAppText =
+    'Unlock LUKS-encrypted Linux servers from your phone with '
+    'LUKS Remote Unlocker: $appUrl';
+
+final sourceCodeUrl = Uri.https(
+  'git.hauptstadt.monster',
+  '/manzari/luksremoteunlocker',
+);
+
+/// The contact address of the landing page.
+const feedbackAddress = 'mail@manzari.dev';
+final feedbackUrl = Uri(
+  scheme: 'mailto',
+  path: feedbackAddress,
+  query:
+      'subject=${Uri.encodeComponent('LUKS Remote Unlocker $appVersion feedback')}',
+);
+
+/// Legal pages of the landing page.
 final privacyPolicyUrl = Uri.https(
   'luksremoteunlocker.manzari.dev',
   '/privacy/',
@@ -191,9 +211,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     await _controller.reset();
   }
 
-  Future<void> _open(Uri url) async {
+  Future<void> _open(Uri url, {String? failed}) async {
     final opened = await ref.read(platformServicesProvider).openLink(url);
-    if (!opened && mounted) showMessage(context, 'Could not open $url');
+    if (!opened && mounted) {
+      showMessage(context, failed ?? 'Could not open $url');
+    }
   }
 
   @override
@@ -345,15 +367,27 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             const _Header('Help'),
             ListTile(
               leading: const Icon(Icons.help_outline),
-              title: const Text('Server setup'),
-              subtitle: const Text('Dropbear options, host key fingerprint'),
+              title: const Text('Help'),
+              subtitle: const Text(
+                'First steps, server setup, what the results of a run mean',
+              ),
               onTap: () => Navigator.push(
                 context,
-                MaterialPageRoute<void>(
-                  builder: (_) => const SetupHelpScreen(),
-                ),
+                MaterialPageRoute<void>(builder: (_) => const HelpScreen()),
               ),
             ),
+            ListTile(
+              leading: const Icon(Icons.feedback_outlined),
+              title: const Text('Send feedback'),
+              subtitle: const Text(
+                'Report a problem or suggest a feature by email',
+              ),
+              onTap: () => _open(
+                feedbackUrl,
+                failed: 'No email app found. Write to $feedbackAddress.',
+              ),
+            ),
+            const _Header('About'),
             ListTile(
               leading: const Icon(Icons.info_outline),
               title: const Text('About'),
@@ -372,6 +406,19 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 applicationLegalese:
                     'Works offline. No cloud, no telemetry, no analytics.',
               ),
+            ),
+            ListTile(
+              leading: const Icon(Icons.share_outlined),
+              title: const Text('Share app'),
+              subtitle: const Text('Sends the link to the download page'),
+              onTap: () =>
+                  ref.read(platformServicesProvider).shareApp(shareAppText),
+            ),
+            ListTile(
+              leading: const Icon(Icons.code),
+              title: const Text('Source code'),
+              subtitle: const Text('Opens in the browser'),
+              onTap: () => _open(sourceCodeUrl),
             ),
             ListTile(
               leading: const Icon(Icons.privacy_tip_outlined),

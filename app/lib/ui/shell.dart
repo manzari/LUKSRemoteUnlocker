@@ -1,5 +1,9 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../providers.dart';
+import '../run/run_providers.dart';
+import 'common/messages.dart';
 import 'credentials/credentials_screen.dart';
 import 'history/history_screen.dart';
 import 'hosts/hosts_screen.dart';
@@ -34,20 +38,48 @@ const _destinations = [
   ),
 ];
 
-class HomeShell extends StatefulWidget {
+class HomeShell extends ConsumerStatefulWidget {
   const HomeShell({super.key});
 
   @override
-  State<HomeShell> createState() => _HomeShellState();
+  ConsumerState<HomeShell> createState() => _HomeShellState();
 }
 
-class _HomeShellState extends State<HomeShell> {
+class _HomeShellState extends ConsumerState<HomeShell> {
   int _index = 0;
 
   void _select(int index) => setState(() => _index = index);
 
+  /// System back that the shell holds: off the first tab, or during a run.
+  Future<void> _back() async {
+    if (_index != 0) return _select(0);
+    final leave = await confirm(
+      context,
+      title: 'Leave while unlocking?',
+      message:
+          'The run goes on in the background, and its result is kept in the '
+          'history.',
+      action: 'Leave',
+      cancel: 'Stay',
+    );
+    if (leave) await ref.read(platformServicesProvider).moveToBackground();
+  }
+
   @override
   Widget build(BuildContext context) {
+    final running = ref.watch(
+      runControllerProvider.select((r) => r?.running ?? false),
+    );
+    return PopScope<Object?>(
+      canPop: _index == 0 && !running,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _back();
+      },
+      child: _layout(),
+    );
+  }
+
+  Widget _layout() {
     final page = _destinations[_index].page;
     return LayoutBuilder(
       builder: (context, constraints) {

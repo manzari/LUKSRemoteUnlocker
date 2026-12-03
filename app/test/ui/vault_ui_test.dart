@@ -77,10 +77,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(app.status.phase, VaultPhase.unlocked);
         expect(app.status.hasPasswordSlot, isTrue);
-        expect(
-          find.text('No hosts yet. Add the servers you want to unlock.'),
-          findsOneWidget,
-        );
+        expect(find.text('Getting started'), findsOneWidget);
       },
     );
 
@@ -139,10 +136,7 @@ void main() {
         final app = await pumpApp(tester);
         app.vault.lock();
         await tester.pumpAndSettle();
-        expect(
-          find.text('No hosts yet. Add the servers you want to unlock.'),
-          findsOneWidget,
-        );
+        expect(find.text('Getting started'), findsOneWidget);
 
         await tester.tap(find.byTooltip('Unlock vault'));
         await tester.pumpAndSettle();
