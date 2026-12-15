@@ -53,7 +53,7 @@ test-app: image-flutter
 	$(IN_FLUTTER) bash -ec 'cd app; flutter pub get; flutter analyze; flutter test $(ARGS)'
 
 cli: image-dart
-	$(IN_DART) bash -ec 'dart pub get; mkdir -p build; dart compile exe packages/unlock_cli/bin/luks_unlock.dart -o build/luks-unlock'
+	$(IN_DART) bash -ec 'dart pub get; mkdir -p build; dart compile exe packages/unlock_cli/bin/luks_unlock.dart -o build/luks-unlock; dart tool/cli_notices.dart'
 
 apk: image-flutter
 	$(IN_FLUTTER) bash -ec 'cd app; flutter build apk --debug'

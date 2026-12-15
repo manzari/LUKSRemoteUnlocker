@@ -33,7 +33,7 @@ The server needs Dropbear in its initramfs, started with `cryptroot-unlock` as t
 
 ## Install
 
-Android builds are published in the manzari.dev F-Droid repository, linked from the [landing page](https://luksremoteunlocker.manzari.dev); the Google Play listing is in testing. To build from source, Docker is the only requirement:
+Android builds are published on Google Play and in the manzari.dev F-Droid repository, both linked from the [landing page](https://luksremoteunlocker.manzari.dev). To build from source, Docker is the only requirement:
 
 ```sh
 make apk-release   # signed Android APK, needs app/android/key.properties
@@ -62,7 +62,7 @@ Everything runs in Docker (`tool/Dockerfile.dart`, `tool/Dockerfile.flutter`, `t
 | --- | --- |
 | `make test` | Analysis and tests for `unlock_core`, `unlock_cli` and the app |
 | `make test-core` / `test-cli` / `test-app` | Same for one package; `ARGS="test/x_test.dart"` narrows the run |
-| `make cli` | Builds `build/luks-unlock` |
+| `make cli` | Builds `build/luks-unlock` and its `build/luks-unlock.NOTICES.txt` |
 | `make apk` | Debug Android APK |
 | `make apk-release` | Signed release APK; needs `app/android/key.properties` |
 | `make linux` | Debug Linux desktop build |
