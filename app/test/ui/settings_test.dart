@@ -243,10 +243,13 @@ void main() {
     await openTab(tester, 'Settings');
     await tester.tap(find.text('Privacy policy'));
     await tester.tap(find.text('Terms of service'));
+    await tester.ensureVisible(find.text('Imprint'));
+    await tester.tap(find.text('Imprint'));
     await tester.pumpAndSettle();
     expect(app.services.openedLinks.map((u) => '$u'), [
       'https://luksremoteunlocker.manzari.dev/privacy/',
       'https://luksremoteunlocker.manzari.dev/terms/',
+      'https://luksremoteunlocker.manzari.dev/impressum/',
     ]);
 
     app.services.linksOpen = false;

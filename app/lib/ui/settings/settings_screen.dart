@@ -53,6 +53,7 @@ final termsOfServiceUrl = Uri.https(
   'luksremoteunlocker.manzari.dev',
   '/terms/',
 );
+final imprintUrl = Uri.https('luksremoteunlocker.manzari.dev', '/impressum/');
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -431,6 +432,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               title: const Text('Terms of service'),
               subtitle: const Text('Opens in the browser'),
               onTap: () => _open(termsOfServiceUrl),
+            ),
+            ListTile(
+              leading: const Icon(Icons.badge_outlined),
+              title: const Text('Imprint'),
+              subtitle: const Text('Opens in the browser'),
+              onTap: () => _open(imprintUrl),
             ),
           ],
         ),
