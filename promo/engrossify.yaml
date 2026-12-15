@@ -1,16 +1,18 @@
 # Tenant config for the engrossify render API; the apppage build posts it to
 # $ENGROSSIFY_URL/api/render and gets the privacy policy and the terms back.
 
+# Eight clauses are variants written for this project and matched by this slug
+# (see their notes in engrossify); renaming the slug brings the shared texts back.
 slug: luksremoteunlocker
 name: LUKS Remote Unlocker
 languages: [en]
 documents: [privacy, terms-of-service]
 audience: both
 legal_check_done: true
+last_updated: "2026-12-15"
 
 controller:
   name: Marco Manzari
-  legal_form: Kleingewerbe
   address:
     street: c/o COCENTER, Koppoldstr. 1
     postal_code: "86551"
@@ -64,9 +66,21 @@ user_accounts:
 
 processors:
   - name: Hetzner Online GmbH
-    purpose: Hosting of the landing page and the F-Droid repository (static files, server logs)
+    purpose: Hosting of the landing page, the F-Droid repository and the source code repository (server logs)
     country: DE
     avv_url: https://www.hetzner.com/AV/DPA_de.pdf
+  - name: Migadu-Mail GmbH
+    purpose: Hosting of our mailbox (emails you send us)
+    country: CH
+    avv_url: https://migadu.com/privacy/
+
+# Switzerland is covered by an EU adequacy decision.
+third_country_transfers:
+  enabled: true
+  recipients:
+    - name: Migadu-Mail GmbH
+      country: CH
+      adequacy: true
 
 retention:
   server_logs_days: 14
