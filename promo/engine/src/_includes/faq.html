@@ -1,0 +1,12 @@
+{%- include lang_vars.html -%}
+<div class="faq">
+  {%- if t.faq.intro %}
+  <p>{{ t.faq.intro }}</p>
+  {%- endif %}
+  {%- for item in t.faq.items %}
+  <section class="faq-item" id="{{ item.id }}">
+    <h2>{{ item.q }}</h2>
+    {{ item.a | markdownify }}
+  </section>
+  {%- endfor %}
+</div>

@@ -8,6 +8,9 @@
       </div>
       <div class="column">
         <div class="footer-links">
+          {%- for p in t.footer.pages %}
+          <a href="{{ lang_root }}{{ p.path }}">{{ p.label }}</a>
+          {%- endfor %}
           <a href="{{ lang_root }}privacy/">{{ t.footer.privacy }}</a>
           <a href="{{ lang_root }}terms/">{{ t.footer.terms }}</a>
           <a href="/impressum/">{{ t.footer.impressum }}</a>

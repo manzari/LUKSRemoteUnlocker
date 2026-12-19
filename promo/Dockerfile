@@ -1,7 +1,8 @@
 # syntax=docker/dockerfile:1
 # Landing page: this directory is the content, engine/ renders it.
-# engine/ is a copy of the apppage engine at commit 81fb0e3: its bin, config,
-# src and build files.
+# engine/ is the apppage engine at commit 81fb0e3 (its bin, config, src and
+# build files) plus project pages, the release list, the sitemap and
+# structured data, which upstream does not have yet.
 
 FROM ruby:3.2-alpine AS builder
 
@@ -39,7 +40,8 @@ RUN --mount=type=secret,id=engrossify_api_key \
         sh bin/render-legal.sh /project; \
     fi
 
-COPY brand.css assetlinks.json /project/
+COPY brand.css assetlinks.json releases.yml /project/
+COPY pages /project/pages
 COPY i18n /project/i18n
 COPY images /project/images
 RUN sh bin/apply-content.sh /project

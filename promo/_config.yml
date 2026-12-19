@@ -4,6 +4,18 @@
 title: LUKS Remote Unlocker
 url: "https://luksremoteunlocker.manzari.dev"
 
+# The home page <title> is "title | tagline"; the description is the meta description.
+tagline: "Unlock encrypted Linux servers from Android"
+description: "Unlock LUKS-encrypted Linux servers that wait at the Dropbear pre-boot prompt, from your phone. Host keys are pinned, the boot is confirmed, and nothing leaves the device."
+
+# Structured data of the landing page.
+app:
+  category: "UtilitiesApplication"
+  operating_system: "Android 7.0"
+  price: "0"
+  price_currency: "EUR"
+  license_url: "https://opensource.org/license/mit"
+
 # First entry is the default language, served at "/".
 languages: [en]
 

@@ -15,6 +15,8 @@
 #   brand.css         optional per-project style overrides
 #   fonts/            optional webfonts for brand.css
 #   assetlinks.json   optional Android Digital Asset Links statement list
+#   pages/            optional extra pages (*.md, *.html), served at /<name>/
+#   releases.yml      optional release list, newest first: version, date, notes
 
 set -eu
 
@@ -107,6 +109,19 @@ if [ -f "$CONTENT/assetlinks.json" ]; then
   cp "$CONTENT/assetlinks.json" src/.well-known/assetlinks.json
 fi
 
+# Optional extra pages, rendered by the pages collection at /<name>/.
+rm -rf src/_pages/project
+if [ -d "$CONTENT/pages" ]; then
+  mkdir -p src/_pages/project
+  find "$CONTENT/pages" -type f \( -name '*.md' -o -name '*.html' \) -exec cp {} src/_pages/project/ \;
+fi
+
+# Optional release list: version line, changelog and structured data read it.
+rm -f src/_data/releases.yml
+if [ -f "$CONTENT/releases.yml" ]; then
+  cp "$CONTENT/releases.yml" src/_data/releases.yml
+fi
+
 # ---------------------------------------------------------------------------
 # Per-language entry pages. Pure boilerplate driven by languages:, so the
 # engine generates them instead of every project carrying copies.
@@ -156,6 +171,7 @@ permalink: ${root}404.html
 lang: $lang
 hide_page_title: true
 lang_alt_root: true
+sitemap: false
 ---
 
 {% include not_found.html %}

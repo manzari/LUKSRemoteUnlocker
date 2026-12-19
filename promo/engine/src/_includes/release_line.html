@@ -1,0 +1,12 @@
+{%- comment -%}
+Current version and release date, from the first entry of _data/releases.yml.
+{%- endcomment -%}
+{%- include lang_vars.html -%}
+{%- assign release = site.data.releases | first -%}
+{%- if release and t.release.current -%}
+{%- capture date_html -%}<time datetime="{{ release.date }}">{{ release.date }}</time>{%- endcapture -%}
+<p class="release-line">
+  {{ t.release.current | replace: '%version%', release.version | replace: '%date%', date_html }}
+  {%- if t.release.changelog_path %} · <a href="{{ lang_root }}{{ t.release.changelog_path }}">{{ t.release.changelog }}</a>{% endif %}
+</p>
+{%- endif -%}

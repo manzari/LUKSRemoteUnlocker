@@ -1,6 +1,6 @@
 # Server setup
 
-What a Debian or Ubuntu server needs before the app or the CLI can unlock it. The app shows the same advice in its help, and a test keeps the commands in step.
+What a Debian or Ubuntu server needs before the app or the CLI can unlock it. The app shows the same advice in its help and the landing page in `promo/pages/setup.md`; tests keep the commands in step.
 
 ## 1. Dropbear in the initramfs
 

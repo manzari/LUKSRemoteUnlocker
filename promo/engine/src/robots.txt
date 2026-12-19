@@ -9,3 +9,5 @@ Disallow: {{ p }}impressum/
 Disallow: {{ p }}terms/
 Disallow: {{ p }}privacy/
 {%- endfor %}
+
+Sitemap: {{ '/sitemap.xml' | absolute_url }}

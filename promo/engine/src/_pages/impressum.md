@@ -3,6 +3,7 @@ layout: page
 title: Impressum
 permalink: /impressum/
 lang_alt_root: true
+sitemap: false
 ---
 
 Angaben gemäß § 5 DDG.

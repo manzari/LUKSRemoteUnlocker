@@ -74,6 +74,7 @@ write_page() {
     printf 'hide_page_title: true\n'
     printf 'lang: %s\n' "$2"
     printf 'title: "%s"\n' "$esc_title"
+    printf 'sitemap: false\n'
     printf -- '---\n\n'
     cat
   } > "$out"

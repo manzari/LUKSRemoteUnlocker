@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" type="image/svg+xml" href="{{ '/assets/images/favicon.svg' | relative_url }}">
 
-{%- if t.meta.description and page.description == nil %}
+{%- if t.meta.description and page.description == nil and site.description == nil %}
 <meta name="description" content="{{ t.meta.description }}">
 {%- endif %}
 
@@ -23,3 +23,4 @@
 <link rel="stylesheet" href="{{ '/assets/css/brand.css' | relative_url }}">
 
 {% seo %}
+{% include structured_data.html %}

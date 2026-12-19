@@ -1,0 +1,24 @@
+# Releases, newest first. A test keeps the first entry equal to the app version.
+- version: "0.3.0"
+  date: "2026-12-05"
+  notes:
+    - "A getting-started checklist on the empty host list."
+    - "In-app help: first steps, server setup and what each result of a run means."
+    - "Share the app and send feedback from Settings."
+    - "Colours follow the navy of the logo."
+- version: "0.2.1"
+  date: "2026-11-20"
+  notes:
+    - "A run shows the pre-boot reachability check as its own step."
+    - "Privacy policy and terms are linked from Settings."
+- version: "0.2.0"
+  date: "2026-11-17"
+  notes:
+    - "App logo and launcher icon."
+    - "Navigation reduced to four tabs."
+- version: "0.1.0"
+  date: "2026-11-17"
+  notes:
+    - "First release: hosts, SSH keys and passphrases in an encrypted vault."
+    - "Unlock runs over several servers in parallel, with pinned host keys and a confirmed boot."
+    - "Run history, and export and import of the configuration."

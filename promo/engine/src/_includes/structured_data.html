@@ -1,0 +1,64 @@
+{%- comment -%}
+JSON-LD: SoftwareApplication on the landing page when _config.yml has app:,
+FAQPage on a page with structured_data: faq in its front matter.
+{%- endcomment -%}
+{%- include lang_vars.html -%}
+{%- if page.layout == 'default' and site.app -%}
+{%- assign release = site.data.releases | first -%}
+{%- assign first_release = site.data.releases | last -%}
+{%- assign install_url = site.play_store_url | default: site.app_store_url | default: site.fdroid_url -%}
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": {{ site.title | jsonify }},
+  "url": {{ lang_root | absolute_url | jsonify }},
+  "description": {{ site.description | default: t.meta.description | jsonify }},
+  "applicationCategory": {{ site.app.category | jsonify }},
+  "operatingSystem": {{ site.app.operating_system | jsonify }}
+  {%- if site.app.price %},
+  "offers": { "@type": "Offer", "price": {{ site.app.price | jsonify }}, "priceCurrency": {{ site.app.price_currency | default: 'EUR' | jsonify }} }
+  {%- if site.app.price == '0' %},
+  "isAccessibleForFree": true
+  {%- endif %}
+  {%- endif %}
+  {%- if release %},
+  "softwareVersion": {{ release.version | jsonify }},
+  "datePublished": {{ first_release.date | jsonify }},
+  "dateModified": {{ release.date | jsonify }}
+  {%- if t.release.changelog_path %},
+  "releaseNotes": {{ lang_root | append: t.release.changelog_path | absolute_url | jsonify }}
+  {%- endif %}
+  {%- endif %}
+  {%- if install_url %},
+  "installUrl": {{ install_url | jsonify }}
+  {%- endif %}
+  {%- if site.app.license_url %},
+  "license": {{ site.app.license_url | jsonify }}
+  {%- endif %}
+  {%- if site.source_url %},
+  "sameAs": [{{ site.source_url | jsonify }}]
+  {%- endif %}
+  {%- if t.hero.screenshot_1.image %},
+  "screenshot": {{ t.hero.screenshot_1.image | absolute_url | jsonify }}
+  {%- endif %}
+}
+</script>
+{%- endif -%}
+{%- if page.structured_data == 'faq' and t.faq.items %}
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {%- for item in t.faq.items %}
+    {
+      "@type": "Question",
+      "name": {{ item.q | jsonify }},
+      "acceptedAnswer": { "@type": "Answer", "text": {{ item.a | markdownify | replace: ' class="language-plaintext highlighter-rouge"', '' | strip | jsonify }} }
+    }{% unless forloop.last %},{% endunless %}
+    {%- endfor %}
+  ]
+}
+</script>
+{%- endif -%}

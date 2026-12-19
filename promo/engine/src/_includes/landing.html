@@ -19,6 +19,7 @@
         {%- if t.webapp %}
         <a class="navbar-item" href="#webapp">{{ t.nav.webapp }}</a>
         {%- endif %}
+        {%- include nav_pages.html class="navbar-item" %}
         <a class="navbar-item" href="#download">{{ t.nav.download }}</a>
         {% include lang_switcher.html class="navbar-item navbar-lang" %}
       </div>
@@ -37,6 +38,10 @@
           <div class="store-buttons">
             {% include download_buttons.html style="store" %}
           </div>
+          {%- if t.hero.note %}
+          <p class="hero-note">{{ t.hero.note }}</p>
+          {%- endif %}
+          {% include release_line.html %}
         </div>
         <div class="column is-7">
           <div class="phone-mockup-container">
@@ -186,6 +191,21 @@
       <div class="cta-buttons">
         {% include download_buttons.html style="cta" %}
       </div>
+      {% include release_line.html %}
+      {%- assign fp_parts = site.fdroid_url | split: 'fingerprint=' %}
+      {%- if t.cta.fingerprint_note and fp_parts.size > 1 %}
+      {%- assign fp = fp_parts[1] | split: '&' | first | upcase %}
+      {%- assign fp_grouped = '' %}
+      {%- for i in (0..15) %}
+      {%- assign offset = i | times: 4 %}
+      {%- assign group = fp | slice: offset, 4 %}
+      {%- assign fp_grouped = fp_grouped | append: group | append: ' ' %}
+      {%- endfor %}
+      <p class="cta-note">
+        {{ t.cta.fingerprint_note }}
+        <code class="fingerprint">{{ fp_grouped | strip }}</code>
+      </p>
+      {%- endif %}
     </div>
   </div>
 </section>

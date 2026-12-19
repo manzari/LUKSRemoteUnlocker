@@ -1,0 +1,8 @@
+{%- comment -%}
+Links to the project's own pages, from nav.pages in i18n: label + path.
+Usage: {% include nav_pages.html class="navbar-item" %}
+{%- endcomment -%}
+{%- include lang_vars.html -%}
+{%- for p in t.nav.pages %}
+<a class="{{ include.class }}" href="{{ lang_root }}{{ p.path }}">{{ p.label }}</a>
+{%- endfor -%}

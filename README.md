@@ -14,7 +14,7 @@ For each server the app:
 4. hands the disk passphrase to `cryptroot-unlock` and reads the result from its exit code,
 5. confirms the boot: the unlock counts as done only when the booted system answers with a different SSH host key than the pre-boot one.
 
-Servers, SSH keys and passphrases are managed in the app. Runs are kept in a history with sanitized logs, and the configuration can be exported and imported.
+Servers, SSH keys and passphrases are managed in the app. Runs are kept in a history with sanitized logs, and the configuration can be exported and imported. [docs/features.md](docs/features.md) lists every feature and what is planned.
 
 ## Platforms
 
@@ -79,7 +79,7 @@ Everything runs in Docker (`tool/Dockerfile.dart`, `tool/Dockerfile.flutter`, `t
 
 ## Landing page
 
-[luksremoteunlocker.manzari.dev](https://luksremoteunlocker.manzari.dev) is built from `promo/` by the apppage engine, a copy of which is in `promo/engine`: texts in `promo/i18n/en.yml`, links and Impressum data in `promo/_config.yml`, colours in `promo/brand.css`, and the privacy policy and terms from `promo/engrossify.yaml`. `promo/compose.yaml` is the deployment and names the one secret its build needs.
+[luksremoteunlocker.manzari.dev](https://luksremoteunlocker.manzari.dev) is built from `promo/` by the apppage engine, a copy of which is in `promo/engine`: texts and the FAQ in `promo/i18n/en.yml`, links and Impressum data in `promo/_config.yml`, the setup guide and the other pages in `promo/pages`, the releases for the version line and the changelog in `promo/releases.yml`, colours in `promo/brand.css`, and the privacy policy and terms from `promo/engrossify.yaml`. A new app version needs its entry in `promo/releases.yml`; a test compares the two. `promo/compose.yaml` is the deployment and names the one secret its build needs.
 
 Android blocks screenshots of the app, so the images on the page are the real screens rendered by `make promo-shots` with made-up hosts. The same run renders the Play Store screenshots; their captions are in `tool/promo_store.sh`.
 

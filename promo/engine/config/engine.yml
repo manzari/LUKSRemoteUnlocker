@@ -10,6 +10,7 @@ markdown: kramdown
 
 plugins:
   - jekyll-seo-tag
+  - jekyll-sitemap
 
 # Jekyll skips dot-directories unless listed here.
 include:
@@ -26,3 +27,9 @@ defaults:
       type: "pages"
     values:
       layout: "page"
+  # By path: the type "pages" also matches the landing page.
+  - scope:
+      path: "_pages"
+    values:
+      seo:
+        type: WebPage

@@ -3,7 +3,6 @@ label: English
 short: EN
 
 meta:
-  description: Unlock LUKS-encrypted Linux servers that wait at the Dropbear pre-boot prompt, from your phone. Host keys are pinned, the boot is confirmed, and nothing leaves the device.
   tagline: Remote unlock for LUKS-encrypted servers.
 
 nav:
@@ -11,10 +10,16 @@ nav:
   screenshots: Screenshots
   download: Download
   language_switch_aria: Switch language
+  pages:
+    - label: Setup
+      path: setup/
+    - label: FAQ
+      path: faq/
 
 hero:
   title: "Unlock LUKS servers from your phone."
   subtitle: "After a reboot, an encrypted server waits at the Dropbear pre-boot prompt. LUKS Remote Unlocker sends the passphrase, one tap per server or all at once, and checks that each one really booted."
+  note: "Free and open source under the MIT license. No account, no telemetry."
   screenshot_1:
     icon: "fas fa-server"
     label: "A run over three servers, each with its own live log"
@@ -71,7 +76,14 @@ screenshots:
 
 cta:
   title: "Get the app"
-  subtitle: "For Android 7.0 and later, from the manzari.dev F-Droid repository. Add the repository in your F-Droid client, then install the app from there."
+  subtitle: "Free and open source, for Android 7.0 and later. Install it from Google Play, or add the manzari.dev repository in your F-Droid client and install it from there."
+  fingerprint_note: "The F-Droid link carries the SHA-256 fingerprint of the repository's signing key, and F-Droid refuses a repository signed with any other key:"
+
+release:
+  current: "Version %version%, released %date%"
+  changelog: "Changelog"
+  changelog_path: "changelog/"
+  intro: "Releases of the Android app, newest first. Google Play and the F-Droid repository carry the same version."
 
 store_buttons:
   webapp:
@@ -106,6 +118,15 @@ cta_buttons:
   coming_soon: "Coming soon"
 
 footer:
+  pages:
+    - label: "Setup guide"
+      path: setup/
+    - label: "FAQ"
+      path: faq/
+    - label: "Compare"
+      path: compare/
+    - label: "Changelog"
+      path: changelog/
   privacy: "Privacy Policy"
   terms: "Terms of Service"
   impressum: "Impressum"
@@ -121,3 +142,58 @@ not_found:
   heading: "This page does not exist."
   subtitle: "The link may be old, or the address was mistyped."
   back: "Back to the start page"
+
+faq:
+  items:
+    - id: what-it-does
+      q: "What does LUKS Remote Unlocker do?"
+      a: |
+        LUKS Remote Unlocker is an Android app that unlocks LUKS-encrypted Linux servers after a reboot. Such a server stops in its initramfs and waits for the disk passphrase, with the small SSH server Dropbear listening. The app logs in there with an SSH key, hands the passphrase to `cryptroot-unlock`, and then checks that the server really booted. It does this for one server or for many in parallel.
+    - id: cost
+      q: "What does it cost?"
+      a: |
+        Nothing. The app is free and open source under the MIT license, on Google Play and in the manzari.dev F-Droid repository. It has no ads, no account, no telemetry and no cloud service.
+    - id: server-requirements
+      q: "What does the server need?"
+      a: |
+        A Debian or Ubuntu server with a LUKS-encrypted root disk and the package `dropbear-initramfs`, set up so that every SSH login in the initramfs runs `cryptroot-unlock`. The [setup guide](https://luksremoteunlocker.manzari.dev/setup/) has the steps.
+    - id: wrong-passphrase
+      q: "What happens if the passphrase is wrong?"
+      a: |
+        The server rejects it, and the app stops that host with the result "Wrong passphrase". It does not try again on its own, because Debian allows three tries by default and the app should not use them up. Correct the passphrase under Credentials, then start the run again.
+    - id: host-key-changed
+      q: "What if the host key of a server changed?"
+      a: |
+        The app pins the SSH host key of the pre-boot system. If the server presents another key, the app stops that host before it logs in and sends nothing, and a run offers no way to accept the new key anyway. If the Dropbear host key was replaced on purpose, for example after a reinstall, pin the new one in the form of that host.
+    - id: vpn
+      q: "Does it work over a VPN?"
+      a: |
+        Yes. The app opens ordinary SSH connections from the phone, so they take the route the phone's network gives them, a VPN included. The server itself is not on a VPN before it has booted. The VPN therefore has to end at a router or another machine in the server's network, from which the pre-boot address is reachable. A host can have several pre-boot addresses, which the app tries in order.
+    - id: other-distributions
+      q: "Does it work with Fedora, Arch or other distributions?"
+      a: |
+        The app supports Debian and Ubuntu servers with `dropbear-initramfs` and `cryptroot-unlock`. Presets for Fedora and RHEL with dracut-sshd, for Arch with mkinitcpio and for ZFS are planned. Until then, a copy of the built-in profile lets you change the unlock command. That can work on a system whose unlock command reads the passphrase from standard input and reports the result in its exit code, but it is untested.
+    - id: vault-recovery
+      q: "What if I can no longer open the vault?"
+      a: |
+        SSH keys and passphrases are in an encrypted vault that a fingerprint or face opens. When the fingerprints or faces on the phone change, Android invalidates that way in. The app then asks for the recovery password and sets biometric unlock up again. Without a recovery password the vault cannot be opened any more: reset it in Settings and enter the keys and passphrases again. The configuration export contains no secrets, so it does not replace the recovery password.
+    - id: lost-phone
+      q: "What if the phone is lost or stolen?"
+      a: |
+        The vault is encrypted and opens only with your fingerprint, face or recovery password. Revoke the phone on each server all the same: remove its line from `/etc/dropbear/initramfs/authorized_keys`, rebuild the initramfs with `update-initramfs -u`, and remove the LUKS key slot whose passphrase the phone held. The setup guide uses one SSH key per device and a dedicated key slot for this reason.
+    - id: passphrase-privacy
+      q: "Does the passphrase leave my phone?"
+      a: |
+        Only to your own server, and only after that server presented its pinned host key. The app talks to the servers you configure and to nothing else. Android backups and device transfer are switched off for the app, screenshots are blocked, and passphrases are stripped from every log.
+    - id: screen-off
+      q: "Does a run continue with the screen off?"
+      a: |
+        Yes. On Android a run keeps going in a foreground service with a notification, so the phone can be locked while servers boot.
+    - id: fdroid
+      q: "How do I install it from F-Droid?"
+      a: |
+        The app is in the manzari.dev repository, not in the main F-Droid repository. Open the F-Droid link of this site on your phone, confirm the repository in the F-Droid client, and install LUKS Remote Unlocker from there. The link carries the SHA-256 fingerprint of the repository's signing key, and F-Droid refuses a repository signed with any other key.
+    - id: ios
+      q: "Is there an iOS version?"
+      a: |
+        Not yet. The iOS build is unfinished and has not been tested on a device. The app runs on Android 7.0 and later. A Linux desktop build and the command-line tool `luks-unlock` can be built from the source code.

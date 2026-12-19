@@ -1,0 +1,16 @@
+{%- include lang_vars.html -%}
+<div class="changelog">
+  {%- if t.release.intro %}
+  <p>{{ t.release.intro }}</p>
+  {%- endif %}
+  {%- for r in site.data.releases %}
+  <section class="release" id="v{{ r.version }}">
+    <h2>{{ r.version }} <time datetime="{{ r.date }}">{{ r.date }}</time></h2>
+    <ul>
+      {%- for note in r.notes %}
+      <li>{{ note }}</li>
+      {%- endfor %}
+    </ul>
+  </section>
+  {%- endfor %}
+</div>

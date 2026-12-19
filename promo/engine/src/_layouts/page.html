@@ -22,6 +22,7 @@
         <div class="navbar-end">
           <a class="navbar-item navbar-item-dark" href="{{ lang_root }}#features">{{ t.nav.features }}</a>
           <a class="navbar-item navbar-item-dark" href="{{ lang_root }}#screenshots">{{ t.nav.screenshots }}</a>
+          {%- include nav_pages.html class="navbar-item navbar-item-dark" %}
           <a class="navbar-item navbar-item-dark" href="{{ lang_root }}#download">{{ t.nav.download }}</a>
           {% include lang_switcher.html class="navbar-item navbar-item-dark navbar-lang" %}
         </div>
