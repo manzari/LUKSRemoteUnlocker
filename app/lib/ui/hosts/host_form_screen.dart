@@ -42,6 +42,7 @@ const _problemFields = {
   'user ': 'user',
   'post-boot port': 'postbootPort',
   'the tcp check': 'check',
+  'the icmp check': 'check',
   'wait timeout': 'waitTimeout',
   'boot timeout': 'bootTimeout',
 };
@@ -556,6 +557,15 @@ class _HostFormScreenState extends ConsumerState<HostFormScreen> {
               isExpanded: true,
               decoration: InputDecoration(
                 labelText: 'Boot check',
+                helperText: switch (_check) {
+                  PostBootCheck.http || PostBootCheck.https =>
+                    'Any answer of a web server on the post-boot port counts.',
+                  PostBootCheck.icmp =>
+                    'Needs a post-boot host of its own: the pre-boot system '
+                        'answers ping too.',
+                  _ => null,
+                },
+                helperMaxLines: 2,
                 errorText: _problems['check'],
                 errorMaxLines: 3,
               ),
@@ -567,6 +577,18 @@ class _HostFormScreenState extends ConsumerState<HostFormScreen> {
                 DropdownMenuItem(
                   value: PostBootCheck.tcp,
                   child: Text('TCP port open'),
+                ),
+                DropdownMenuItem(
+                  value: PostBootCheck.http,
+                  child: Text('HTTP answer'),
+                ),
+                DropdownMenuItem(
+                  value: PostBootCheck.https,
+                  child: Text('HTTPS answer'),
+                ),
+                DropdownMenuItem(
+                  value: PostBootCheck.icmp,
+                  child: Text('Ping answer'),
                 ),
                 DropdownMenuItem(
                   value: PostBootCheck.none,

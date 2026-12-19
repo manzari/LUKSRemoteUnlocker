@@ -9,6 +9,7 @@ import '../model/host.dart';
 import '../model/host_event.dart';
 import '../model/host_key.dart';
 import '../model/unlock_profile.dart';
+import '../net/system_boot_probe.dart';
 import 'clock.dart';
 import 'ports.dart';
 import 'prompt_driver.dart';
@@ -72,6 +73,7 @@ final class UnlockEngine {
     required this.reachability,
     required this.ssh,
     this.hostKeyPrompt,
+    this.bootProbe = const SystemBootProbe(),
     this.clock = const SystemClock(),
     this.timings = const EngineTimings(),
     Map<UnlockDriverKind, UnlockDriver>? drivers,
@@ -87,6 +89,9 @@ final class UnlockEngine {
 
   /// Without a prompt, an unpinned pre-boot key ends in [FinalState.hostKeyMismatch].
   final HostKeyPrompt? hostKeyPrompt;
+
+  /// Serves the http, https and icmp post-boot checks.
+  final BootProbe bootProbe;
   final Clock clock;
   final EngineTimings timings;
   final Map<UnlockDriverKind, UnlockDriver> drivers;
@@ -660,6 +665,22 @@ final class _HostRun implements RunLog {
         );
         _note(open ? '$e accepts connections' : '$e is closed');
         return open;
+      case PostBootCheck.http || PostBootCheck.https:
+        final url = Uri(
+          scheme: host.postbootCheck.id,
+          host: e.host,
+          port: e.port,
+          path: '/',
+        );
+        final ok = await control.guard(engine.bootProbe.http(url, timeout));
+        _note(ok ? '$url answers' : '$url does not answer');
+        return ok;
+      case PostBootCheck.icmp:
+        final ok = await control.guard(engine.bootProbe.ping(e.host, timeout));
+        _note(
+          ok ? '${e.host} answers ping' : '${e.host} does not answer ping',
+        );
+        return ok;
       case PostBootCheck.sshHostKey:
         final pin = pinned;
         final post = knownPost;

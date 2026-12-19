@@ -9,6 +9,15 @@ abstract interface class Reachability {
   Future<bool> tcpOpen(String host, int port, Duration timeout);
 }
 
+/// The post-boot checks that are neither SSH nor a plain TCP connect.
+abstract interface class BootProbe {
+  /// True when [url] returns any HTTP response.
+  Future<bool> http(Uri url, Duration timeout);
+
+  /// True when [host] answers one ping.
+  Future<bool> ping(String host, Duration timeout);
+}
+
 /// Decides on the host key during key exchange; the connection waits for it.
 final class HostKeyPolicy {
   const HostKeyPolicy({required this.verify, this.offerOnlyType});

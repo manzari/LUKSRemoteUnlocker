@@ -7,6 +7,13 @@ import 'host_key.dart';
 enum PostBootCheck {
   sshHostKey('ssh-hostkey'),
   tcp('tcp'),
+
+  /// Any HTTP answer from the post-boot address counts.
+  http('http'),
+  https('https'),
+
+  /// A ping reply; only sound when the booted system has an address of its own.
+  icmp('icmp'),
   none('none');
 
   const PostBootCheck(this.id);
@@ -87,6 +94,10 @@ final class Host {
     if (postbootCheck == PostBootCheck.tcp &&
         preboot.any((e) => e.port == postbootPort))
       'the tcp check needs a post-boot port that differs from every pre-boot port',
+    // The initramfs answers ping on its own address too.
+    if (postbootCheck == PostBootCheck.icmp &&
+        preboot.any((e) => e.host == postboot.host))
+      'the icmp check needs a post-boot address that differs from every pre-boot address',
     if (waitTimeout <= Duration.zero) 'wait timeout must be positive',
     if (bootTimeout <= Duration.zero) 'boot timeout must be positive',
   ];

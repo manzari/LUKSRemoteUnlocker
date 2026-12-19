@@ -11,7 +11,7 @@ What LUKS Remote Unlocker does today, and what is planned. The reasons behind th
 
 - Unlock one host, a group or all hosts. Hosts run in parallel, each with its own live log.
 - Each host goes through the same steps: check whether it is already up, wait for the pre-boot SSH port, verify the pinned host key, log in, hand the passphrase to the unlock command, wait for the booted system.
-- The boot is confirmed. An unlock counts as done only when the booted system answers with a different SSH host key than the pre-boot one. A plain TCP check and no check at all are the other two options.
+- The boot is confirmed. An unlock counts as done only when the booted system answers with a different SSH host key than the pre-boot one. The other options are a plain TCP check, an HTTP or HTTPS check that counts any answer of a web server, a ping check for a booted system with an address of its own, and no check at all.
 - A rejected passphrase stops the host. The app never tries again on its own, because Debian allows three tries by default.
 - A run can be cancelled at any point.
 - One fingerprint, face or password prompt per run opens the vault, and only the records that run needs are decrypted.
@@ -168,7 +168,6 @@ Servers: Debian and Ubuntu with `dropbear-initramfs`. Presets for Fedora and RHE
 In this order unless priorities change:
 
 1. **More distributions, tested.** The prompt driver and the presets for Fedora and RHEL, Arch and ZFS are in the app; each preset still has to be confirmed against a real server.
-2. **More post-boot checks.** ICMP ping and HTTP.
-3. **Encrypted full backup.** An export that includes the secrets, protected by a password.
-4. **macOS and Windows** builds.
-5. **iOS**, finished and tested on a device.
+2. **Encrypted full backup.** An export that includes the secrets, protected by a password.
+3. **macOS and Windows** builds.
+4. **iOS**, finished and tested on a device.

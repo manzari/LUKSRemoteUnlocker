@@ -64,7 +64,7 @@ hosts:
     # key: laptop              # or a key label from the vault (exactly one of key_file and key)
     preboot_host_key: "ssh-ed25519 SHA256:..."   # pinned Dropbear key; "SHA256:..." alone matches any key type
     postboot: nas.lan:22       # default: first pre-boot host, port 22
-    postboot_check: ssh-hostkey  # ssh-hostkey (default) | tcp | none
+    postboot_check: ssh-hostkey  # ssh-hostkey (default) | tcp | http | https | icmp | none
     postboot_host_key: "ssh-ed25519 SHA256:..."  # optional; once set, boot is confirmed only by this key
     wait_timeout: 10m          # waiting for pre-boot SSH; seconds or 30s / 10m / 1h
     boot_timeout: 5m           # waiting for the booted system
@@ -80,7 +80,7 @@ hosts:
       sdc1_crypt: nas-backup
 ```
 
-Relative paths are relative to the config file; a leading `~/` is the home directory. Unknown keys are errors. With `postboot_check: tcp` the post-boot port must differ from every pre-boot port.
+Relative paths are relative to the config file; a leading `~/` is the home directory. Unknown keys are errors. With `postboot_check: tcp` the post-boot port must differ from every pre-boot port. `http` and `https` count any HTTP answer from the `postboot` address and port (set the port, for example `nas.lan:443`; the certificate is not checked, because the request carries no secret). `icmp` sends one ping with the system's `ping` command and needs a `postboot` host that differs from every pre-boot host, because the pre-boot system answers ping too.
 
 Every host needs `key_file` or `key`, from the host or from `defaults`; one set on the host replaces the one from `defaults`, and setting both on one level is an error. `secret` and `passphrase_file` exclude each other, and a disk may appear in `disk_passphrase_files` or `disk_secrets`, not both.
 

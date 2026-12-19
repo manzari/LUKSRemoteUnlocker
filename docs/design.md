@@ -120,7 +120,7 @@ When Dropbear forces the command (`-c cryptroot-unlock`), it ignores the command
 - `ssh-hostkey` (default): TCP connect to the post-boot address, run the SSH key exchange, read the server's host key, then disconnect without logging in. Pass when the key differs from the pinned pre-boot key. The first key seen is stored as the host's post-boot key (no confirmation needed, since nothing secret is ever sent there); from then on the check passes only on that key, and a different one is shown as a warning in the log. Seeing the pre-boot key means "still in initramfs, keep waiting".
 - `tcp`: the port accepts a connection. Only valid when the post-boot port differs from every pre-boot port; the host form enforces this.
 - `none`: skip step 1 and 6; final state is **Unlocked, boot not confirmed**.
-- After v1: `icmp`, `http`.
+- Added after v1: `http` and `https` (any HTTP answer from the post-boot address and port; the certificate is not checked), and `icmp` (one ping; refused unless the post-boot host differs from every pre-boot host, because the initramfs answers ping too).
 
 ## Architecture and tech stack
 
@@ -289,7 +289,7 @@ In this order unless priorities change:
 
 1. **Armed watch** (done). One fingerprint, pick hosts and a time limit (default 2 h), secrets held in memory only; the engine loops per host: wait for the pinned pre-boot key → unlock → wait for boot → wait for the pre-boot key to appear again. Android (foreground service) and CLI/desktop only. Ends on timeout, on cancel, or on any Wrong passphrase or Host key mismatch.
 2. **`pty` driver** (driver and presets done, VM transcripts open) with prompt, success and failure patterns, and presets for Fedora/RHEL dracut-sshd (`systemd-tty-ask-password-agent`), Arch mkinitcpio and ZFS, each finished against a real VM transcript.
-3. **More post-boot checks:** ICMP (`dart_ping` 10.x, which now bundles its iOS engine) and HTTP.
+3. **More post-boot checks** (done): HTTP and HTTPS with `dart:io`, and ICMP through the system's `ping` command, so without a new dependency; iOS has no `ping` command and reports no answer.
 4. **Encrypted full backup:** database export plus a password slot; restore creates a new biometric slot.
 5. **macOS and Windows** builds (macOS can use Touch ID through biometric\_vault; Windows uses the password slot).
 

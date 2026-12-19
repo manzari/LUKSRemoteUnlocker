@@ -184,7 +184,7 @@ final List<(String, _Mutation, String)> _invalidFiles = [
   ),
   (
     'an unknown check',
-    (r, a) => a['postbootCheck'] = 'icmp',
+    (r, a) => a['postbootCheck'] = 'smtp',
     'postbootCheck is not a known check',
   ),
   (
