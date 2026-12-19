@@ -24,6 +24,8 @@ final class EngineTimings {
     this.bootPollInterval = const Duration(seconds: 2),
     this.bootCheckTimeout = const Duration(seconds: 3),
     this.lostAfterPassphraseBootTimeout = const Duration(seconds: 60),
+    this.watchPollInterval = const Duration(seconds: 10),
+    this.watchRetryDelay = const Duration(seconds: 30),
     this.driver = const DriverTimings(),
   });
 
@@ -37,6 +39,12 @@ final class EngineTimings {
   final Duration bootPollInterval;
   final Duration bootCheckTimeout;
   final Duration lostAfterPassphraseBootTimeout;
+
+  /// How often an armed watch looks for the pre-boot key.
+  final Duration watchPollInterval;
+
+  /// Pause of an armed watch after a failed unlock.
+  final Duration watchRetryDelay;
   final DriverTimings driver;
 }
 
@@ -87,7 +95,17 @@ final class UnlockEngine {
   /// Starts when listened to; closes after every host reached a final state.
   ///
   /// [cancel] takes effect even before listening; cancelling the subscription cancels every host.
-  Stream<HostEvent> run(List<HostPlan> plans) {
+  Stream<HostEvent> run(List<HostPlan> plans) => _start(plans, null);
+
+  /// Armed watch: unlocks each host every time it shows its pinned pre-boot key, until [limit] is over.
+  ///
+  /// Wrong passphrase or Host key mismatch on one host ends the watch for all.
+  Stream<HostEvent> watch(List<HostPlan> plans, {required Duration limit}) {
+    if (limit <= Duration.zero) throw ArgumentError('The limit must be positive');
+    return _start(plans, limit);
+  }
+
+  Stream<HostEvent> _start(List<HostPlan> plans, Duration? watchLimit) {
     final ids = plans.map((p) => p.host.id).toSet();
     if (ids.length != plans.length) {
       throw ArgumentError('Host ids must be unique');
@@ -98,9 +116,30 @@ final class UnlockEngine {
     late final StreamController<HostEvent> events;
     events = StreamController<HostEvent>(
       onListen: () {
+        final watch = watchLimit == null
+            ? null
+            : _Watch(watchLimit, clock.now().add(watchLimit));
+        Future<void> one(HostPlan p) async {
+          final state = await _HostRun(
+            this,
+            p,
+            controls[p.host.id]!,
+            events.add,
+            watch,
+          ).run();
+          if (watch == null || watch.stopReason != null) return;
+          if (state == FinalState.wrongPassphrase ||
+              state == FinalState.hostKeyMismatch) {
+            watch.stopReason =
+                'the watch ended: ${p.host.name} reported ${state.label}';
+            for (final c in controls.values) {
+              c.cancel();
+            }
+          }
+        }
+
         final done = finished = Future.wait([
-          for (final p in plans)
-            _HostRun(this, p, controls[p.host.id]!, events.add).run(),
+          for (final p in plans) one(p),
         ]).whenComplete(() => _runs.remove(controls));
         unawaited(done.then((_) => events.close()));
       },
@@ -130,6 +169,16 @@ final class UnlockEngine {
   }
 }
 
+final class _Watch {
+  _Watch(this.limit, this.end);
+
+  final Duration limit;
+  final DateTime end;
+
+  /// Set when one host ended the watch for all.
+  String? stopReason;
+}
+
 enum _Verdict { postbootKey, mismatch, unpinned, declined }
 
 final class _Gate {
@@ -146,7 +195,7 @@ final class _Outcome {
 }
 
 final class _HostRun implements RunLog {
-  _HostRun(this.engine, this.plan, this.control, this.sink)
+  _HostRun(this.engine, this.plan, this.control, this.sink, this.watch)
     : sanitizer = SecretSanitizer(plan.secrets.allSecrets),
       pinned = plan.host.prebootKey,
       knownPost = plan.host.postbootKey;
@@ -155,6 +204,7 @@ final class _HostRun implements RunLog {
   final HostPlan plan;
   final RunControl control;
   final void Function(HostEvent) sink;
+  final _Watch? watch;
   final SecretSanitizer sanitizer;
 
   HostKey? pinned;
@@ -201,9 +251,10 @@ final class _HostRun implements RunLog {
   Future<FinalState> run() async {
     _Outcome outcome;
     try {
-      outcome = await _flow();
+      final w = watch;
+      outcome = w == null ? await _flow() : await _watchFlow(w);
     } on RunCancelled {
-      outcome = const _Outcome(FinalState.cancelled, 'cancelled');
+      outcome = _Outcome(FinalState.cancelled, watch?.stopReason ?? 'cancelled');
     } catch (e) {
       outcome = _Outcome(FinalState.error, 'unexpected error: $e');
     } finally {
@@ -254,6 +305,118 @@ final class _HostRun implements RunLog {
       await control.sleep(timings.pollInitial);
     }
 
+    return _unlock(conn, endpoint);
+  }
+
+  /// Armed watch: waits for the pinned pre-boot key, unlocks, and starts over.
+  Future<_Outcome> _watchFlow(_Watch watch) async {
+    control.throwIfCancelled();
+    if (pinned == null) {
+      return const _Outcome(
+        FinalState.error,
+        'an armed watch needs a pinned pre-boot key; unlock this host once first',
+      );
+    }
+    var count = 0;
+    var mustVanish = false;
+    while (true) {
+      _emit(
+        'watching ${host.preboot.join(', ')} for the pre-boot key',
+        phase: HostPhase.watching,
+      );
+      final e = await _waitForPrebootKey(watch.end, mustVanish: mustVanish);
+      if (e == null) {
+        return _Outcome(
+          FinalState.watchEnded,
+          'watch ended after ${_fmt(watch.limit)}, unlocked $count '
+          '${count == 1 ? 'time' : 'times'}',
+        );
+      }
+      mustVanish = false;
+      _emit('$e presents the pre-boot key', phase: HostPhase.verifyingHostKey);
+      _Outcome outcome;
+      try {
+        outcome = await _unlock(await _connect(e), e);
+      } on SshFailure catch (f) {
+        outcome = _failure(f);
+      }
+      await _closeConnections();
+      switch (outcome.state) {
+        case FinalState.unlocked:
+          count++;
+          _emit('${outcome.message}; unlocked $count so far');
+        case FinalState.unlockedBootNotConfirmed:
+          count++;
+          mustVanish = true;
+          _emit('${outcome.message}; unlocked $count so far');
+        case FinalState.alreadyUp:
+          _emit(outcome.message);
+        case FinalState.error || FinalState.prebootTimeout:
+          _emit('${outcome.message}; trying again');
+          final left = watch.end.difference(now);
+          final pause = timings.watchRetryDelay;
+          if (left > Duration.zero) {
+            await control.sleep(pause < left ? pause : left);
+          }
+        case FinalState.wrongPassphrase ||
+            FinalState.hostKeyMismatch ||
+            FinalState.authFailed ||
+            FinalState.cancelled ||
+            FinalState.watchEnded:
+          return outcome;
+      }
+    }
+  }
+
+  /// The pre-boot address presenting the pinned key; null when [end] passes first.
+  Future<Endpoint?> _waitForPrebootKey(
+    DateTime end, {
+    required bool mustVanish,
+  }) async {
+    final pin = pinned!;
+    var vanished = !mustVanish;
+    while (true) {
+      Endpoint? seen;
+      for (final e in host.preboot) {
+        final open = await control.guard(
+          engine.reachability.tcpOpen(e.host, e.port, timings.tcpTimeout),
+        );
+        if (!open) continue;
+        try {
+          final k = await control.guard(
+            engine.ssh.probeHostKey(
+              e,
+              timeout: timings.bootCheckTimeout,
+              legacyAlgorithms: host.legacyAlgorithms,
+              preferType: pin.type,
+            ),
+          );
+          if (pin.matches(k)) {
+            seen = e;
+            break;
+          }
+          final post = knownPost;
+          if (post != null && !post.matches(k)) {
+            _note('warning: $e presents $k, not the pinned pre-boot key $pin');
+          }
+        } on SshFailure {
+          continue;
+        }
+      }
+      if (seen == null) {
+        vanished = true;
+      } else if (vanished) {
+        return seen;
+      }
+      final left = end.difference(now);
+      if (left <= Duration.zero) return null;
+      final pause = timings.watchPollInterval;
+      await control.sleep(pause < left ? pause : left);
+    }
+  }
+
+  /// Steps 5 and 6: runs the unlock command, then waits for the boot.
+  Future<_Outcome> _unlock(SshConnection conn, Endpoint endpoint) async {
     final driver = engine.drivers[plan.profile.driver];
     if (driver == null) {
       return _Outcome(
@@ -267,7 +430,7 @@ final class _HostRun implements RunLog {
       result = await driver.run(
         DriverContext(
           connection: conn,
-          reconnect: () => _connect(endpoint!),
+          reconnect: () => _connect(endpoint),
           profile: plan.profile,
           secrets: plan.secrets,
           log: this,

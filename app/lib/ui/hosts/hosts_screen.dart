@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:unlock_core/unlock_core.dart';
@@ -12,6 +13,7 @@ import '../run/run_screen.dart';
 import '../vault/unlock.dart';
 import 'getting_started.dart';
 import 'host_form_screen.dart';
+import 'watch_dialog.dart';
 
 class HostsScreen extends ConsumerWidget {
   const HostsScreen({super.key});
@@ -23,6 +25,13 @@ class HostsScreen extends ConsumerWidget {
       appBar: AppBar(
         title: const Text('Hosts'),
         actions: [
+          if (defaultTargetPlatform != TargetPlatform.iOS)
+            IconButton(
+              key: const ValueKey('armed-watch'),
+              tooltip: 'Armed watch',
+              icon: const Icon(Icons.shield_moon_outlined),
+              onPressed: () => startWatch(context, ref),
+            ),
           IconButton(
             tooltip: 'Help',
             icon: const Icon(Icons.help_outline),
@@ -145,7 +154,9 @@ class _ActiveRunBanner extends ConsumerWidget {
       color: Theme.of(context).colorScheme.secondaryContainer,
       child: ListTile(
         leading: const Icon(Icons.sync),
-        title: Text('Unlocking: ${run.title}'),
+        title: Text(
+          run.watchUntil == null ? 'Unlocking: ${run.title}' : run.title,
+        ),
         subtitle: waiting == 0
             ? null
             : Text(

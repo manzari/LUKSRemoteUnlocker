@@ -147,6 +147,20 @@ void main() {
     expect(out.toString(), contains('--accept-new-host-key'));
   });
 
+  test('watch limit', () {
+    expect(parseWatchLimit('45m'), const Duration(minutes: 45));
+    expect(parseWatchLimit('2h'), const Duration(hours: 2));
+    expect(parseWatchLimit('0'), isNull);
+    expect(parseWatchLimit('25h'), isNull);
+    expect(parseWatchLimit('soon'), isNull);
+  });
+
+  test('watch refuses a host without a pinned pre-boot key', () async {
+    final path = config('  - name: a\n    preboot: a:2222\n');
+    expect(await cli(['watch', '-c', path, '--all']), exitUsage);
+    expect(err.toString(), contains('has no preboot_host_key'));
+  });
+
   group('usage errors exit 64', () {
     const hosts = '  - name: a\n    preboot: a:2222\n    group: g\n';
     for (final (args, text) in [

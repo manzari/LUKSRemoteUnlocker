@@ -15,7 +15,8 @@ ArgParser buildParser() {
   final p = ArgParser()
     ..addFlag('help', abbr: 'h', negatable: false, help: 'Show this help.')
     ..addFlag('version', negatable: false, help: 'Print the version.')
-    ..addCommand('unlock', unlockParser());
+    ..addCommand('unlock', unlockParser())
+    ..addCommand('watch', watchParser());
   for (final g in vaultGroups) {
     p.addCommand(g, groupParser(g));
   }
@@ -64,11 +65,31 @@ ArgParser unlockParser() => ArgParser()
   )
   ..addFlag('help', abbr: 'h', negatable: false, help: 'Show this help.');
 
+ArgParser watchParser() => unlockParser()
+  ..addOption(
+    'limit',
+    valueHelp: 'TIME',
+    defaultsTo: '2h',
+    help: 'How long the watch stays armed, e.g. 45m or 2h (at most 24h).',
+  );
+
+/// Parses 45m, 2h or 90 (minutes); null when it is not a time from 1 minute to 24 hours.
+Duration? parseWatchLimit(String text) {
+  final m = RegExp(r'^(\d{1,4})\s*([mh]?)$').firstMatch(text.trim());
+  if (m == null) return null;
+  final n = int.parse(m[1]!);
+  final d = m[2] == 'h' ? Duration(hours: n) : Duration(minutes: n);
+  return d < const Duration(minutes: 1) || d > const Duration(hours: 24)
+      ? null
+      : d;
+}
+
 String usage(ArgParser parser) =>
     'Usage: $executableName <command> [options]\n\n'
     'Unlocks LUKS-encrypted servers waiting at the Dropbear pre-boot prompt.\n\n'
     'Commands:\n'
     '  unlock   Unlock hosts from a YAML config\n'
+    '  watch    Stay armed and unlock hosts every time they reboot\n'
     '  vault    Create the vault, show its status, change its password\n'
     '  key      Generate, import, list, show and remove SSH login keys\n'
     '  secret   Add, list and remove LUKS passphrases\n\n'
@@ -83,6 +104,17 @@ String unlockUsage() =>
     'vault first (one password prompt). Exit status: 0 if every host ended Unlocked or\n'
     'Already up, 1 otherwise, 64 on usage or config errors.\n\n'
     '${unlockParser().usage}';
+
+String watchUsage() =>
+    'Usage: $executableName watch --config hosts.yaml '
+    '(--host NAME ... | --group G | --all) [--limit 2h]\n'
+    '       [--passphrase-fd N] [--vault PATH] [--password-fd N]\n\n'
+    'Armed watch: asks for the secrets once, keeps them in memory and unlocks each\n'
+    'selected host every time it shows its pinned pre-boot key, until the limit is\n'
+    'over or Ctrl+C. Every host needs a preboot_host_key. A wrong passphrase or a\n'
+    'host key mismatch on one host ends the watch for all. Exit status: 0 when the\n'
+    'watch ran to its limit, 1 otherwise, 64 on usage or config errors.\n\n'
+    '${watchParser().usage}';
 
 /// Builds the engine; tests swap in fakes.
 typedef EngineFactory = UnlockEngine Function(HostKeyPrompt? prompt);
@@ -124,7 +156,9 @@ Future<int> runCli(
     environment: environment ?? Platform.environment,
     tuning: tuning,
   );
-  if (command.name != 'unlock') return vaults.run(command);
+  if (command.name != 'unlock' && command.name != 'watch') {
+    return vaults.run(command);
+  }
   return _Unlock(
     command,
     out,
@@ -145,7 +179,9 @@ final class _Unlock {
     this.vaults,
   );
 
-  static const _help = 'unlock';
+  bool get _watch => args.name == 'watch';
+  String get _help => _watch ? 'watch' : 'unlock';
+  Duration? _limit;
 
   final ArgResults args;
   final StringSink out;
@@ -157,7 +193,7 @@ final class _Unlock {
 
   Future<int> run() async {
     if (args.flag('help')) {
-      out.writeln(unlockUsage());
+      out.writeln(_watch ? watchUsage() : unlockUsage());
       return 0;
     }
     final List<HostPlan> plans;
@@ -197,13 +233,25 @@ final class _Unlock {
       throw CliExit.usage('unexpected argument ${args.rest.first}', _help);
     }
     final path = args.option('config');
-    if (path == null) throw const CliExit.usage('--config is required', _help);
+    if (path == null) throw CliExit.usage('--config is required', _help);
     final names = args.multiOption('host');
     final groups = args.multiOption('group');
     final all = args.flag('all');
     final modes = [names.isNotEmpty, groups.isNotEmpty, all].where((m) => m);
+    if (_watch) {
+      final limit = _limit = parseWatchLimit(args.option('limit')!);
+      if (limit == null) {
+        throw CliExit.usage('--limit needs a time such as 45m or 2h', _help);
+      }
+      if (args.flag('accept-new-host-key')) {
+        throw CliExit.usage(
+          'a watch needs pinned keys; --accept-new-host-key is for unlock',
+          _help,
+        );
+      }
+    }
     if (modes.length != 1) {
-      throw const CliExit.usage(
+      throw CliExit.usage(
         'choose exactly one of --host, --group or --all',
         _help,
       );
@@ -227,7 +275,15 @@ final class _Unlock {
       );
     }
     if (selected.isEmpty) {
-      throw const CliExit.usage('no enabled host selected', _help);
+      throw CliExit.usage('no enabled host selected', _help);
+    }
+    if (_watch) {
+      for (final h in selected.where((h) => h.host.prebootKey == null)) {
+        throw CliExit.usage(
+          'host ${h.host.name} has no preboot_host_key; a watch needs it',
+          _help,
+        );
+      }
     }
 
     final keyFiles = {
@@ -275,7 +331,7 @@ final class _Unlock {
         throw CliExit.usage('cannot read the passphrase: ${osMessage(e)}');
       }
       if (shared.isEmpty) {
-        throw const CliExit.usage('the passphrase is empty', _help);
+        throw CliExit.usage('the passphrase is empty', _help);
       }
     }
     Uint8List secret(String label) => fromVault[(LabelKind.secret, label)]!;
@@ -356,7 +412,11 @@ final class _Unlock {
     }
     try {
       // Messages and key types come from the servers.
-      await for (final e in engine.run(plans)) {
+      final limit = _limit;
+      final events = limit == null
+          ? engine.run(plans)
+          : engine.watch(plans, limit: limit);
+      await for (final e in events) {
         final name = names[e.hostId]!;
         final state = e.result?.label ?? e.phase.id;
         out.writeln('[$name] $state: ${terminalSafe(e.message)}');

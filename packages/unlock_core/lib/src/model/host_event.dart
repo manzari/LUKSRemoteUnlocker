@@ -11,6 +11,7 @@ enum HostPhase {
   authenticating('authenticating'),
   unlocking('unlocking'),
   waitingForBoot('waiting-for-boot'),
+  watching('watching'),
   finished('finished');
 
   const HostPhase(this.id);
@@ -35,6 +36,7 @@ enum FinalState {
   authFailed('auth-failed', 'Auth failed'),
   prebootTimeout('preboot-timeout', 'Pre-boot timeout'),
   cancelled('cancelled', 'Cancelled'),
+  watchEnded('watch-ended', 'Watch ended'),
   error('error', 'Error');
 
   const FinalState(this.id, this.label);
@@ -42,7 +44,8 @@ enum FinalState {
   final String id;
   final String label;
 
-  bool get isSuccess => this == unlocked || this == alreadyUp;
+  bool get isSuccess =>
+      this == unlocked || this == alreadyUp || this == watchEnded;
 
   static FinalState fromId(String id) => values.firstWhere(
     (v) => v.id == id,

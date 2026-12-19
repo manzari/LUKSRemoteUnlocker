@@ -251,6 +251,31 @@ void main() {
     ]);
   });
 
+  test('an armed watch unlocks again after a reboot and wipes at its limit', () async {
+    final a = FakeTarget('alpha');
+    await world([a]);
+    await w.addHost(a, pinned: true);
+    final started = await w.controller.start(
+      const PickedHosts({'id-alpha'}),
+      watchLimit: const Duration(milliseconds: 1500),
+      unlockVault: () async => w.vault,
+    );
+    expect(started, RunStart.started);
+    expect(w.state.title, 'Armed watch: alpha');
+    expect(w.state.watchUntil, isNotNull);
+    await w.until(
+      () => w.view('alpha').log.any((e) => e.message.contains('1 so far')),
+      'the first unlock',
+    );
+    a
+      ..unlocked.clear()
+      ..booted = false;
+    await w.controller.finished;
+    expect(a.received, hasLength(2));
+    expect(w.view('alpha').result, FinalState.watchEnded);
+    w.expectWiped();
+  });
+
   test(
     'declining a new key ends that host as Cancelled and pins nothing',
     () async {

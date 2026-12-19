@@ -8,6 +8,7 @@ final class RunActivity {
     required this.title,
     required this.hostCount,
     this.finishedCount = 0,
+    this.watchUntil,
   });
 
   final String runId;
@@ -17,11 +18,15 @@ final class RunActivity {
   final int hostCount;
   final int finishedCount;
 
+  /// Set for an armed watch.
+  final DateTime? watchUntil;
+
   RunActivity withFinished(int finished) => RunActivity(
     runId: runId,
     title: title,
     hostCount: hostCount,
     finishedCount: finished,
+    watchUntil: watchUntil,
   );
 }
 

@@ -16,7 +16,18 @@ What LUKS Remote Unlocker does today, and what is planned. The reasons behind th
 - A run can be cancelled at any point.
 - One fingerprint, face or password prompt per run opens the vault, and only the records that run needs are decrypted.
 - On Android a run continues with the screen off, in a foreground service with a notification.
-- Every host ends in one of these results: Unlocked, Already up, Unlocked but boot not confirmed, Wrong passphrase, Host key mismatch, Auth failed, Pre-boot timeout, Cancelled, Error.
+- Every host ends in one of these results: Unlocked, Already up, Unlocked but boot not confirmed, Wrong passphrase, Host key mismatch, Auth failed, Pre-boot timeout, Cancelled, Error. A host of an armed watch that ran to its time limit ends as Watch ended.
+
+### Armed watch
+
+For a maintenance window in which servers reboot several times: one fingerprint, face or password, and the app unlocks the chosen hosts every time they come back to the pre-boot prompt.
+
+- **Start.** The shield button on the host list asks for the hosts and a time limit of 30 minutes, 1, 2 or 4 hours (2 hours is preset). `luks-unlock watch` does the same on the command line, with `--limit`.
+- **What it does.** For each host the watch waits until a pre-boot address presents the pinned pre-boot key, unlocks, waits for the boot, and starts over. While a host is up, it looks at the pre-boot addresses every 10 seconds.
+- **Secrets.** The keys and passphrases of the chosen hosts are decrypted once and stay in memory until the watch ends. Then they are overwritten.
+- **Pinned keys only.** A host needs a pinned pre-boot key to be watched; a watch never asks to accept a new key.
+- **How it ends.** At the time limit, with "End watch", or when one host reports Wrong passphrase or Host key mismatch, which ends the watch for all hosts. A rejected login ends it for that host. Other errors are logged and tried again after 30 seconds.
+- **Platforms.** Android, where the foreground service keeps the watch going with the screen off and the notification shows until when it is armed, the Linux desktop app and the command line. Not on iOS, which does not let an app work in the background for that long.
 
 ### Hosts
 
@@ -141,6 +152,7 @@ Servers: Debian and Ubuntu with `dropbear-initramfs`.
 ### Command line
 
 - `luks-unlock unlock` runs the same engine from a YAML file of hosts, for one host, a group or all.
+- `luks-unlock watch` is the armed watch: it stays armed for a time limit and unlocks the selected hosts every time they reboot.
 - Keys and passphrases come from files and standard input, or from an encrypted vault with `vault`, `key` and `secret` commands.
 - The exit status is `0` only if every selected host ended Unlocked or Already up, so the tool fits into scripts.
 
@@ -150,9 +162,8 @@ Servers: Debian and Ubuntu with `dropbear-initramfs`.
 
 In this order unless priorities change:
 
-1. **Armed watch.** One fingerprint, a choice of hosts and a time limit. The app then unlocks each of those hosts every time it reboots, until the limit is reached.
-2. **More distributions.** A second driver that answers a prompt, with presets for Fedora and RHEL (dracut-sshd), Arch (mkinitcpio) and ZFS.
-3. **More post-boot checks.** ICMP ping and HTTP.
-4. **Encrypted full backup.** An export that includes the secrets, protected by a password.
-5. **macOS and Windows** builds.
-6. **iOS**, finished and tested on a device.
+1. **More distributions.** A second driver that answers a prompt, with presets for Fedora and RHEL (dracut-sshd), Arch (mkinitcpio) and ZFS.
+2. **More post-boot checks.** ICMP ping and HTTP.
+3. **Encrypted full backup.** An export that includes the secrets, protected by a password.
+4. **macOS and Windows** builds.
+5. **iOS**, finished and tested on a device.

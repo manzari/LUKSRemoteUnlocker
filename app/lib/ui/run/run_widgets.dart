@@ -12,6 +12,7 @@ String phaseLabel(HostPhase? phase) => switch (phase) {
   HostPhase.authenticating => 'Logging in',
   HostPhase.unlocking => 'Unlocking',
   HostPhase.waitingForBoot => 'Waiting for boot',
+  HostPhase.watching => 'Watching for a reboot',
   HostPhase.finished => 'Finished',
 };
 
@@ -30,7 +31,9 @@ String dateTimeLabel(DateTime t) {
 
 Color stateColor(ColorScheme scheme, FinalState? state) => switch (state) {
   null => scheme.onSurfaceVariant,
-  FinalState.unlocked || FinalState.alreadyUp => Colors.green.shade700,
+  FinalState.unlocked ||
+  FinalState.alreadyUp ||
+  FinalState.watchEnded => Colors.green.shade700,
   FinalState.unlockedBootNotConfirmed => Colors.orange.shade800,
   FinalState.cancelled => scheme.onSurfaceVariant,
   _ => scheme.error,
@@ -38,6 +41,7 @@ Color stateColor(ColorScheme scheme, FinalState? state) => switch (state) {
 
 IconData stateIcon(FinalState state) => switch (state) {
   FinalState.unlocked || FinalState.alreadyUp => Icons.check_circle,
+  FinalState.watchEnded => Icons.timer_off_outlined,
   FinalState.unlockedBootNotConfirmed => Icons.help,
   FinalState.cancelled => Icons.cancel_outlined,
   FinalState.hostKeyMismatch => Icons.gpp_bad,

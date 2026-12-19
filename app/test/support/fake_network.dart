@@ -18,6 +18,8 @@ const fastTimings = EngineTimings(
   bootPollInterval: Duration(milliseconds: 10),
   bootCheckTimeout: Duration(milliseconds: 50),
   lostAfterPassphraseBootTimeout: Duration(seconds: 1),
+  watchPollInterval: Duration(milliseconds: 10),
+  watchRetryDelay: Duration(milliseconds: 20),
   driver: DriverTimings(
     execTimeout: Duration(seconds: 1),
     notReadyDelay: Duration(milliseconds: 10),

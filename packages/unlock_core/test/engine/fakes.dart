@@ -135,6 +135,15 @@ final class FakeServer {
     dropbearStopped = true;
   }
 
+  /// Back at the pre-boot prompt with every disk locked.
+  void reboot() {
+    unlocked.clear();
+    tries.clear();
+    gaveUp = false;
+    bootedAt = null;
+    dropbearStopped = false;
+  }
+
   void _allUnlocked() {
     if (!neverBoots) bootedAt = clock.now().add(bootDelay);
     switch (afterUnlock) {

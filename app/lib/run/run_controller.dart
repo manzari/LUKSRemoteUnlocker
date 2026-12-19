@@ -61,6 +61,23 @@ final class HostGroup extends RunSelection {
   String title(List<Host> picked) => 'Group $group';
 }
 
+/// Hosts chosen one by one, also disabled ones.
+final class PickedHosts extends RunSelection {
+  const PickedHosts(this.hostIds);
+
+  final Set<String> hostIds;
+
+  @override
+  List<Host> pick(List<Host> hosts) => [
+    for (final h in hosts)
+      if (hostIds.contains(h.id)) h,
+  ];
+
+  @override
+  String title(List<Host> picked) =>
+      picked.length == 1 ? picked.single.name : '${picked.length} hosts';
+}
+
 final class AllHosts extends RunSelection {
   const AllHosts();
 
@@ -134,6 +151,7 @@ final class RunState {
     required this.startedAt,
     required this.hosts,
     this.finishedAt,
+    this.watchUntil,
     this.hostKeyRequests = const [],
     this.cancelling = false,
     this.warning,
@@ -144,6 +162,9 @@ final class RunState {
   final String title;
   final DateTime startedAt;
   final DateTime? finishedAt;
+
+  /// Set for an armed watch: when it disarms on its own.
+  final DateTime? watchUntil;
   final List<HostRunView> hosts;
   final List<HostKeyRequest> hostKeyRequests;
   final bool cancelling;
@@ -167,6 +188,7 @@ final class RunState {
     title: title,
     startedAt: startedAt,
     finishedAt: finishedAt ?? this.finishedAt,
+    watchUntil: watchUntil,
     hosts: hosts ?? this.hosts,
     hostKeyRequests: hostKeyRequests ?? this.hostKeyRequests,
     cancelling: cancelling ?? this.cancelling,
@@ -228,9 +250,12 @@ class RunController extends Notifier<RunState?> {
   Future<void> get finished => _finished;
 
   /// Picks the hosts, shows [unlockVault] once, then runs in the background.
+  ///
+  /// With [watchLimit] the run is an armed watch that keeps the secrets until the limit.
   Future<RunStart> start(
     RunSelection selection, {
     required VaultUnlocker unlockVault,
+    Duration? watchLimit,
   }) async {
     if (busy) return RunStart.busy;
     _starting = true;
@@ -249,7 +274,14 @@ class RunController extends Notifier<RunState?> {
       if (vault == null || !ref.mounted) return RunStart.vaultLocked;
       prepared = await deps.preparation.prepare(vault, hosts);
       if (!ref.mounted) return RunStart.busy;
-      _finished = _run(deps, prepared, selection.title(hosts), hosts);
+      final title = selection.title(hosts);
+      _finished = _run(
+        deps,
+        prepared,
+        watchLimit == null ? title : 'Armed watch: $title',
+        hosts,
+        watchLimit,
+      );
       prepared = null;
       return RunStart.started;
     } finally {
@@ -317,6 +349,7 @@ class RunController extends Notifier<RunState?> {
     PreparedRun prepared,
     String title,
     List<Host> order,
+    Duration? watchLimit,
   ) async {
     final skipped = {for (final s in prepared.skipped) s.host.id: s.reason};
     final planned = {for (final p in prepared.plans) p.host.id};
@@ -327,6 +360,7 @@ class RunController extends Notifier<RunState?> {
     ];
     final id = newId();
     final startedAt = DateTime.now();
+    final watchUntil = watchLimit == null ? null : startedAt.add(watchLimit);
     String? notice;
     if (planned.isNotEmpty) {
       try {
@@ -340,6 +374,7 @@ class RunController extends Notifier<RunState?> {
         id: id,
         title: title,
         startedAt: startedAt,
+        watchUntil: watchUntil,
         hosts: views,
         notice: notice,
       );
@@ -353,6 +388,7 @@ class RunController extends Notifier<RunState?> {
       runId: id,
       title: title,
       hostCount: prepared.plans.length,
+      watchUntil: watchUntil,
     );
     writes.add(
       () => deps.runs.create(
@@ -402,7 +438,9 @@ class RunController extends Notifier<RunState?> {
       if (planned.isNotEmpty) {
         final engine = _engine = deps.newEngine(_Prompt(this));
         // Registered before the hook runs, so a cancel in the meantime still applies.
-        final events = engine.run(prepared.plans);
+        final events = watchLimit == null
+            ? engine.run(prepared.plans)
+            : engine.watch(prepared.plans, limit: watchLimit);
         hooks.add(() => deps.lifecycle.runStarted(activity));
         await hooks.idle;
         await for (final e in events) {

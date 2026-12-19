@@ -287,7 +287,7 @@ Phases 1, 3 and 4 do not depend on each other and can run as parallel subagents 
 
 In this order unless priorities change:
 
-1. **Armed watch.** One fingerprint, pick hosts and a time limit (default 2 h), secrets held in memory only; the engine loops per host: wait for pre-boot → unlock → wait for boot → wait for the pre-boot key to appear again. Android (foreground service) and CLI/desktop only. Ends on timeout, on cancel, or on any Wrong passphrase or Host key mismatch.
+1. **Armed watch** (done). One fingerprint, pick hosts and a time limit (default 2 h), secrets held in memory only; the engine loops per host: wait for the pinned pre-boot key → unlock → wait for boot → wait for the pre-boot key to appear again. Android (foreground service) and CLI/desktop only. Ends on timeout, on cancel, or on any Wrong passphrase or Host key mismatch.
 2. **`pty` driver** with prompt, success and failure patterns, and presets for Fedora/RHEL dracut-sshd (`systemd-tty-ask-password-agent`), Arch mkinitcpio and ZFS, each finished against a real VM transcript.
 3. **More post-boot checks:** ICMP (`dart_ping` 10.x, which now bundles its iOS engine) and HTTP.
 4. **Encrypted full backup:** database export plus a password slot; restore creates a new biometric slot.
@@ -314,7 +314,7 @@ All former open questions, closed.
 | Framework | Flutter + dartssh2. See Rejected alternatives. |
 | Vault library | biometric\_vault, holding only the vault key. Enrollment change invalidates the biometric slot; the recovery password restores access. |
 | Desktop vault | Master password (Argon2id). No OS keyring: it has no gate on Linux. No phone-approves-desktop: it would need a new transport. |
-| Watch mode | Not in v1. First item after v1, as "armed watch". |
+| Watch mode | Not in v1. Added after v1 as "armed watch". |
 | Pre-boot gate | TCP connect to the SSH port only. |
 | Post-boot check | SSH host-key check by default; `tcp` or `none` per host; ICMP and HTTP after v1. |
 | Several disks | One secret per host by default, optional per-disk overrides. The disk name is read before the passphrase is sent. A rejected passphrase stops the host. |

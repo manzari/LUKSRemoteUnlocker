@@ -12,23 +12,28 @@ import 'run_widgets.dart';
 Future<void> startRun(
   BuildContext context,
   WidgetRef ref,
-  RunSelection selection,
-) async {
+  RunSelection selection, {
+  Duration? watchLimit,
+}) async {
   final RunStart result;
   try {
     result = await ref
         .read(runControllerProvider.notifier)
         .start(
           selection,
+          watchLimit: watchLimit,
           unlockVault: () async {
             if (!context.mounted) return null;
             return requireVault(
               context,
               ref,
               fresh: true,
-              reason:
-                  'Unlocking servers needs the vault. One unlock covers the '
-                  'whole run.',
+              reason: watchLimit == null
+                  ? 'Unlocking servers needs the vault. One unlock covers the '
+                        'whole run.'
+                  : 'An armed watch needs the vault once. The keys and '
+                        'passphrases of the chosen hosts then stay in memory '
+                        'until the watch ends.',
             );
           },
         );
@@ -79,7 +84,13 @@ class RunScreen extends ConsumerWidget {
                     key: const ValueKey('cancel-run'),
                     onPressed: run.cancelling ? null : controller.cancel,
                     icon: const Icon(Icons.stop_circle_outlined),
-                    label: Text(run.cancelling ? 'Cancelling' : 'Cancel run'),
+                    label: Text(
+                      run.cancelling
+                          ? 'Cancelling'
+                          : run.watchUntil == null
+                          ? 'Cancel run'
+                          : 'End watch',
+                    ),
                   ),
                 ),
             ],
@@ -149,10 +160,19 @@ class _Summary extends StatelessWidget {
     final done = run.hosts.where((h) => !h.skipped && h.result != null).length;
     final ok = run.hosts.where((h) => h.result?.isSuccess ?? false).length;
     final finished = run.finishedAt;
-    final text = finished == null
-        ? 'Started ${clockTime(run.startedAt)} · $done of $active finished'
-        : 'Finished ${clockTime(finished)} · $ok of ${run.hosts.length} '
-              'unlocked or already up';
+    final until = run.watchUntil;
+    final text = switch ((finished, until)) {
+      (null, null) =>
+        'Started ${clockTime(run.startedAt)} · $done of $active finished',
+      (null, final DateTime u) =>
+        'Armed until ${clockTime(u)}. Each host is unlocked every time it '
+            'reboots; the secrets stay in memory until the watch ends.',
+      (final DateTime f, null) =>
+        'Finished ${clockTime(f)} · $ok of ${run.hosts.length} '
+            'unlocked or already up',
+      (final DateTime f, _) =>
+        'Watch ended ${clockTime(f)}; the secrets are wiped.',
+    };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

@@ -86,11 +86,18 @@ final class ForegroundServiceLifecycle extends RunLifecycle {
     await _guard('stop', _service.stop);
   }
 
-  static String _title(RunActivity run) => 'Unlocking: ${run.title}';
+  static String _title(RunActivity run) =>
+      run.watchUntil == null ? 'Unlocking: ${run.title}' : run.title;
 
-  static String _text(RunActivity run) =>
-      '${run.finishedCount} of ${run.hostCount} '
-      '${run.hostCount == 1 ? 'host' : 'hosts'} done';
+  static String _text(RunActivity run) {
+    final done =
+        '${run.finishedCount} of ${run.hostCount} '
+        '${run.hostCount == 1 ? 'host' : 'hosts'} done';
+    final until = run.watchUntil?.toLocal();
+    if (until == null) return done;
+    String two(int n) => n.toString().padLeft(2, '0');
+    return 'Armed until ${two(until.hour)}:${two(until.minute)} · $done';
+  }
 
   static Future<void> _guard(String what, Future<void> Function() op) async {
     try {

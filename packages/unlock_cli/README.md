@@ -6,6 +6,9 @@ Command-line front end of `unlock_core`: unlocks LUKS servers waiting at the Dro
 luks-unlock unlock --config hosts.yaml (--host NAME ... | --group G | --all) \
     [--accept-new-host-key] [--passphrase-fd N] [--vault PATH] [--password-fd N]
 
+luks-unlock watch  --config hosts.yaml (--host NAME ... | --group G | --all) [--limit 2h] \
+    [--passphrase-fd N] [--vault PATH] [--password-fd N]
+
 luks-unlock vault  init | status | passwd
 luks-unlock key    generate --label L [--comment C] | import --label L FILE | list | show LABEL | rm LABEL
 luks-unlock secret add --label L [--secret-fd N] | list | rm LABEL
@@ -35,6 +38,15 @@ luks-unlock secret add --label L [--secret-fd N] | list | rm LABEL
 **Exit status.** `0` if every selected host ended `Unlocked` or `Already up`; `1` otherwise (also after Ctrl-C, which cancels all hosts, a wrong vault password, or a damaged vault); `64` for usage errors, an unreadable or invalid config, a missing key file, an empty passphrase, a label that is not in the vault, or no vault at all; `130` after Ctrl-C at a password or passphrase prompt.
 
 **Unpinned host keys.** Without `--accept-new-host-key`, a host with no `preboot_host_key` is refused before login and ends as `Host key mismatch` with the message `pre-boot host key is not pinned; server presented ...`. The hint at the end shows the line to add after you checked the key on the server (`dropbearkey -y -f /etc/dropbear/initramfs/dropbear_ed25519_host_key`).
+
+## watch
+
+Armed watch: `watch` takes the same host selection, passphrase and vault options as `unlock`, reads the secrets once and keeps them in memory. It then unlocks each selected host every time the host shows its pinned pre-boot key, for example after every reboot during a maintenance window, until `--limit` is over (default `2h`, `45m` and `90` minutes also work, at most `24h`) or you press Ctrl+C.
+
+- Every selected host needs `preboot_host_key`; a watch never accepts a new key.
+- While a host is up, the watch looks at its pre-boot addresses every 10 seconds. A pre-boot port that the booted system does not use (for example 2222) keeps these checks out of the server's SSH log.
+- A wrong passphrase or a host key mismatch on one host ends the watch for all hosts. A rejected login ends it for that host. Other errors are logged and tried again after 30 seconds.
+- Exit status 0 when the watch ran to its limit, 1 otherwise.
 
 ## Config file
 
