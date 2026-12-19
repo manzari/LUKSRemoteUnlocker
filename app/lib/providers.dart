@@ -11,6 +11,7 @@ import 'data/settings_repository.dart';
 import 'scan/qr_camera.dart';
 import 'scan/qr_decoder.dart';
 import 'services/config_transfer.dart';
+import 'services/full_backup.dart';
 import 'services/host_transfer.dart';
 import 'services/key_import.dart';
 import 'services/platform_services.dart';
@@ -137,6 +138,18 @@ final configTransferProvider = Provider(
     ref.watch(keyRepositoryProvider),
     ref.watch(secretRepositoryProvider),
     ref.watch(profileRepositoryProvider),
+  ),
+);
+
+final fullBackupProvider = Provider(
+  (ref) => FullBackup(
+    ref.watch(databaseProvider),
+    ref.watch(configTransferProvider),
+    ref.watch(keyRepositoryProvider),
+    ref.watch(secretRepositoryProvider),
+    ref.watch(keyImporterProvider),
+    ref.watch(vaultKdfProvider),
+    ref.watch(argon2ParamsProvider),
   ),
 );
 

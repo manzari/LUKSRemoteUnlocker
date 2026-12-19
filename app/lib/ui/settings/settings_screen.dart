@@ -14,6 +14,7 @@ import '../common/password_fields.dart';
 import '../help/help_screen.dart';
 import '../profiles/profiles_screen.dart';
 import '../vault/unlock.dart';
+import 'backup.dart';
 import 'import_summary_dialog.dart';
 
 /// `luks-unlocker-config-2026-11-16.json`
@@ -355,6 +356,26 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 'changed.',
               ),
               onTap: _import,
+            ),
+            ListTile(
+              key: const ValueKey('backup-create'),
+              leading: const Icon(Icons.enhanced_encryption_outlined),
+              title: const Text('Back up everything'),
+              subtitle: const Text(
+                'Hosts, profiles, SSH keys and passphrases in one file, '
+                'encrypted with a password you choose.',
+              ),
+              onTap: () => createBackup(context, ref),
+            ),
+            ListTile(
+              key: const ValueKey('backup-restore-file'),
+              leading: const Icon(Icons.settings_backup_restore),
+              title: const Text('Restore a backup'),
+              subtitle: const Text(
+                'Adds what a backup holds and is not here yet. Needs the '
+                'backup password.',
+              ),
+              onTap: () => restoreBackup(context, ref),
             ),
             ListTile(
               leading: const Icon(Icons.terminal),

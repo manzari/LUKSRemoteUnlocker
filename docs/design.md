@@ -290,7 +290,7 @@ In this order unless priorities change:
 1. **Armed watch** (done). One fingerprint, pick hosts and a time limit (default 2 h), secrets held in memory only; the engine loops per host: wait for the pinned pre-boot key → unlock → wait for boot → wait for the pre-boot key to appear again. Android (foreground service) and CLI/desktop only. Ends on timeout, on cancel, or on any Wrong passphrase or Host key mismatch.
 2. **`pty` driver** (driver and presets done, VM transcripts open) with prompt, success and failure patterns, and presets for Fedora/RHEL dracut-sshd (`systemd-tty-ask-password-agent`), Arch mkinitcpio and ZFS, each finished against a real VM transcript.
 3. **More post-boot checks** (done): HTTP and HTTPS with `dart:io`, and ICMP through the system's `ping` command, so without a new dependency; iOS has no `ping` command and reports no answer.
-4. **Encrypted full backup:** database export plus a password slot; restore creates a new biometric slot.
+4. **Encrypted full backup** (done): one file with the configuration export plus every private key and passphrase, compressed and sealed with XChaCha20-Poly1305 under an Argon2id key from a backup password. A restore adds what is missing and encrypts it again under the vault of the device, so that device's own biometric slot and recovery password keep working.
 5. **macOS and Windows** builds (macOS can use Touch ID through biometric\_vault; Windows uses the password slot).
 
 ## Testing
@@ -319,7 +319,7 @@ All former open questions, closed.
 | Post-boot check | SSH host-key check by default; `tcp` or `none` per host; ICMP and HTTP after v1. |
 | Several disks | One secret per host by default, optional per-disk overrides. The disk name is read before the passphrase is sent. A rejected passphrase stops the host. |
 | iOS limits | Accepted: the app stays open and the screen awake during a run. |
-| Multiple devices | No sync. Config export/import without secrets in v1; encrypted full backup after v1. |
+| Multiple devices | No sync. Config export/import without secrets in v1; encrypted full backup added after v1. |
 | Platforms for v1 | Android, iOS, Linux desktop, CLI. |
 | Server types for v1 | Debian/Ubuntu dropbear-initramfs. |
 | CI | None for now; `make test` in Docker is the single entry point, so a CI wrapper can be added later unchanged. |

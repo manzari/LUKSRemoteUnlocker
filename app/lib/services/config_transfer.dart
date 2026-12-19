@@ -134,6 +134,11 @@ final class ConfigTransfer {
     );
   });
 
+  /// Every readable host and custom profile, as an export describes them.
+  Future<ConfigFile> describeAll({DateTime? now}) => _db.transaction(
+    () async => _describe(await _hosts.all(), now, allProfiles: true),
+  );
+
   /// One host as an export describes it, with its custom profile if it has one.
   Future<ConfigFile> describe(Host host, {DateTime? now}) =>
       _db.transaction(() => _describe([host], now, allProfiles: false));

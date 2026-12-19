@@ -49,7 +49,7 @@ The passphrase is only as safe as the server it is sent to, so host-key pinning 
 - **Vault.** Every private key and passphrase is encrypted with XChaCha20-Poly1305 under one random vault key. On phones that key is released by a fingerprint or face through the device's secure hardware; a recovery password (Argon2id) is the second way in, and the only one on Linux.
 - **Host-key pinning.** The pre-boot host key is confirmed on first connect or pasted in advance. A changed key stops that host before login, and there is no "accept anyway" during a run.
 - **No retries of a rejected passphrase.** Debian allows three tries by default, so the app never spends them on its own.
-- **Nothing leaves the device on its own.** Android backups and device transfer are switched off, screenshots are blocked, only public keys can be copied or shared, and passphrases are stripped from logs. The one way out for a private key or passphrase is sending a server to another device over QR codes, which needs a fresh unlock and shows a warning first.
+- **Nothing leaves the device on its own.** Android backups and device transfer are switched off, screenshots are blocked, only public keys can be copied or shared, and passphrases are stripped from logs. A private key or passphrase leaves the app in two ways only, and both need a fresh unlock: sending a server to another device over QR codes, which shows a warning first, and the full backup, which is encrypted with a password you choose.
 - **No accounts, no telemetry.** The app talks only to the servers you configure.
 
 Details are in [docs/design.md](docs/design.md#security-model). To report a vulnerability, see [SECURITY.md](SECURITY.md).

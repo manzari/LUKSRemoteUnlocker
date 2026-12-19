@@ -45,7 +45,7 @@ For a maintenance window in which servers reboot several times: one fingerprint,
 - Import an existing private key from a file, by pasting it or by scanning a QR code: OpenSSH (Ed25519, RSA, ECDSA), PEM RSA or EC, with or without a key passphrase. The key is decrypted once and stored in the vault.
 - Show the public key as an `authorized_keys` line, copy it, share it or show it as a QR code.
 - One key can serve many hosts. The key's page lists the hosts that use it.
-- A private key is never shown. It leaves the app only when its server is sent to another device, see below.
+- A private key is never shown. It leaves the app only when its server is sent to another device, see below, and inside an encrypted full backup.
 
 ### Disk passphrases
 
@@ -137,6 +137,17 @@ A profile says how a server is unlocked: the command, and one of two ways to han
 - Every run is kept in a history, with the result and the sanitized log of each host. The history can be cleared.
 - The configuration can be exported and imported. The export contains hosts and profiles but no secrets.
 
+### Encrypted full backup
+
+One file with everything: hosts, custom profiles, SSH keys with their private halves and disk passphrases. It is for moving to a new phone and for the day a device is lost.
+
+- **Create.** "Back up everything" in the settings asks for the fingerprint, face or password again, then for a backup password of at least 10 characters, typed twice. The file goes to the save dialog on Linux and to the share sheet on Android.
+- **Encryption.** The content is compressed and encrypted with XChaCha20-Poly1305 under a key that Argon2id derives from the backup password (64 MiB, 3 passes), the same primitives as the vault. Host names, labels and addresses are inside the encrypted part. Nobody can reset the password; without it the file cannot be read.
+- **Restore.** "Restore a backup" takes the file and its password, shows what it is about to add, and adds it after one confirmation, all or nothing. The secrets are encrypted again under the vault of this device, so a restore on a new phone works with that phone's own fingerprint and recovery password.
+- **Only what is missing.** Nothing that is already on the device is changed. A host whose name exists is skipped. A key that is already stored (same fingerprint) and a passphrase that is already stored (same label, same content) are used as they are; a label taken by something else gets "(imported)" added. Pinned host keys come back with their hosts.
+- **Not in the backup.** The run history, the settings and the vault's own password.
+- **Platforms.** The app on Android and Linux. The command line keeps its own vault files, which can be copied as they are.
+
 ### Help and settings
 
 - In-app help: first steps, server setup and what each result of a run means.
@@ -168,6 +179,5 @@ Servers: Debian and Ubuntu with `dropbear-initramfs`. Presets for Fedora and RHE
 In this order unless priorities change:
 
 1. **More distributions, tested.** The prompt driver and the presets for Fedora and RHEL, Arch and ZFS are in the app; each preset still has to be confirmed against a real server.
-2. **Encrypted full backup.** An export that includes the secrets, protected by a password.
-3. **macOS and Windows** builds.
-4. **iOS**, finished and tested on a device.
+2. **macOS and Windows** builds.
+3. **iOS**, finished and tested on a device.
