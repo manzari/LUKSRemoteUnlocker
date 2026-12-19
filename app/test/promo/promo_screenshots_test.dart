@@ -193,15 +193,11 @@ Future<TestApp> _pump(
 
 Future<void> _shot(WidgetTester tester, String name, Brightness b) async {
   await tester.pump(const Duration(milliseconds: 50));
-  final boundary = find
-      .byType(RepaintBoundary)
-      .evaluate()
-      .map((e) => e.renderObject!)
-      .whereType<RenderRepaintBoundary>()
-      .firstWhere((r) => r.size == _physical / _ratio);
+  // The layer of the whole view, so a dialog route is part of the picture.
+  final layer = tester.binding.renderViews.first.debugLayer! as OffsetLayer;
   final suffix = b == Brightness.dark ? 'dark' : 'light';
   await tester.runAsync(() async {
-    final image = await boundary.toImage(pixelRatio: _ratio);
+    final image = await layer.toImage(Offset.zero & _physical);
     final data = await image.toByteData(format: ui.ImageByteFormat.png);
     expect((image.width, image.height), (1080, 2424));
     final dir = Directory('../build/promo-shots')..createSync(recursive: true);
@@ -328,6 +324,16 @@ void main() {
       await _pump(tester, b, _targets(), biometric: true);
       await openTab(tester, 'Settings');
       await _shot(tester, 'vault', b);
+    });
+
+    _scene('watch', (tester, b) async {
+      await _pump(tester, b, _targets(), unpinned: {'backup'});
+      await tester.tap(find.byKey(const ValueKey('armed-watch')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('watch-arm')), findsOneWidget);
+      await _shot(tester, 'watch', b);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
     });
 
     _scene('start', (tester, b) async {

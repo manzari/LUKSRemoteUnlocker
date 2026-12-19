@@ -42,7 +42,7 @@ features:
       description: "The passphrase is sent only after the server's pre-boot key matches the pinned one. A changed key stops that host before login, and a run has no way to accept it anyway."
     - icon: "fas fa-circle-check"
       title: "Boot confirmed"
-      description: "An unlock counts as done only when the booted system answers with a different SSH host key than the pre-boot one."
+      description: "An unlock counts as done only when the booted system answers, by default with a different SSH host key than the pre-boot one. A TCP port, a web server or a ping can be the check instead."
     - icon: "fas fa-fingerprint"
       title: "Encrypted vault"
       description: "SSH keys and passphrases are encrypted with XChaCha20-Poly1305. A fingerprint or face opens the vault through the phone's secure hardware, and a recovery password is the second way in."
@@ -52,11 +52,20 @@ features:
     - icon: "fas fa-eye-slash"
       title: "Nothing leaves the device"
       description: "No accounts, no telemetry, no cloud. The app talks only to the servers you configure, and passphrases are stripped from every log."
+    - icon: "fas fa-rotate"
+      title: "Armed watch"
+      description: "For a maintenance window with several reboots: pick the hosts and a time limit, and the app unlocks each one every time it returns to the pre-boot prompt. A wrong passphrase or a changed host key ends the watch."
+    - icon: "fas fa-qrcode"
+      title: "Set up by QR code"
+      description: "A script on the server checks the setup and shows the host, a new SSH key and a new passphrase as QR codes. The app scans them, and the host arrives with its key pinned. One server also moves from phone to phone this way."
+    - icon: "fas fa-box-archive"
+      title: "Encrypted backup"
+      description: "One file holds the hosts, SSH keys and passphrases, encrypted with XChaCha20-Poly1305 under a password you choose. A restore adds only what is missing on the device."
 
 screenshots:
   tag: "Screenshots"
   title: "From setup to a booted server"
-  subtitle: "Works with Debian and Ubuntu servers that run Dropbear in their initramfs."
+  subtitle: "Works with Debian and Ubuntu servers that run Dropbear in their initramfs. Profiles for Fedora, RHEL, Arch and ZFS are included, but not yet tested on real servers."
   items:
     - icon: "fas fa-pen"
       label: "The form for a server: addresses, SSH key and passphrase"
@@ -64,15 +73,15 @@ screenshots:
     - icon: "fas fa-key"
       label: "An SSH key with its public line and QR code"
       image: "/assets/images/key-light.jpg"
-    - icon: "fas fa-server"
-      label: "The list of servers, grouped"
-      image: "/assets/images/hosts-light.jpg"
     - icon: "fas fa-shield-halved"
       label: "Confirming a new host key by its fingerprint"
       image: "/assets/images/host-key-light.jpg"
     - icon: "fas fa-list-check"
       label: "A run over three servers, each with its own live log"
       image: "/assets/images/run-light.jpg"
+    - icon: "fas fa-rotate"
+      label: "Arming a watch: the hosts and a time limit"
+      image: "/assets/images/watch-light.jpg"
 
 cta:
   title: "Get the app"
@@ -156,7 +165,7 @@ faq:
     - id: server-requirements
       q: "What does the server need?"
       a: |
-        A Debian or Ubuntu server with a LUKS-encrypted root disk and the package `dropbear-initramfs`, set up so that every SSH login in the initramfs runs `cryptroot-unlock`. The [setup guide](https://luksremoteunlocker.manzari.dev/setup/) has the steps.
+        A Debian or Ubuntu server with a LUKS-encrypted root disk and the package `dropbear-initramfs`, set up so that every SSH login in the initramfs runs `cryptroot-unlock`. The [setup guide](https://luksremoteunlocker.manzari.dev/setup/) has the steps. The script `luks-unlock-setup` from the source code checks these points on the server and shows the host as a QR code, which the app scans.
     - id: wrong-passphrase
       q: "What happens if the passphrase is wrong?"
       a: |
@@ -172,11 +181,11 @@ faq:
     - id: other-distributions
       q: "Does it work with Fedora, Arch or other distributions?"
       a: |
-        The app supports Debian and Ubuntu servers with `dropbear-initramfs` and `cryptroot-unlock`. Presets for Fedora and RHEL with dracut-sshd, for Arch with mkinitcpio and for ZFS are planned. Until then, a copy of the built-in profile lets you change the unlock command. That can work on a system whose unlock command reads the passphrase from standard input and reports the result in its exit code, but it is untested.
+        Debian and Ubuntu with `dropbear-initramfs` and `cryptroot-unlock` are the tested setup. The app also has unlock profiles for Fedora and RHEL with dracut-sshd, for Arch with the `encryptssh` hook of mkinitcpio-utils, and for ZFS native encryption with `zfsunlock`. These profiles type the passphrase at the prompt those systems document, but they have not been tested on real servers yet, so keep a console within reach for the first unlock. A copy of a profile lets you change the command and the prompt patterns for another system.
     - id: vault-recovery
       q: "What if I can no longer open the vault?"
       a: |
-        SSH keys and passphrases are in an encrypted vault that a fingerprint or face opens. When the fingerprints or faces on the phone change, Android invalidates that way in. The app then asks for the recovery password and sets biometric unlock up again. Without a recovery password the vault cannot be opened any more: reset it in Settings and enter the keys and passphrases again. The configuration export contains no secrets, so it does not replace the recovery password.
+        SSH keys and passphrases are in an encrypted vault that a fingerprint or face opens. When the fingerprints or faces on the phone change, Android invalidates that way in. The app then asks for the recovery password and sets biometric unlock up again. Without a recovery password the vault cannot be opened any more: reset it in Settings and enter the keys and passphrases again. The configuration export contains no secrets, so it does not replace the recovery password. An encrypted full backup does bring the keys and passphrases back after a reset, but it has to be made while the vault still opens.
     - id: lost-phone
       q: "What if the phone is lost or stolen?"
       a: |
@@ -184,11 +193,19 @@ faq:
     - id: passphrase-privacy
       q: "Does the passphrase leave my phone?"
       a: |
-        Only to your own server, and only after that server presented its pinned host key. The app talks to the servers you configure and to nothing else. Android backups and device transfer are switched off for the app, screenshots are blocked, and passphrases are stripped from every log.
+        Only to your own server, and only after that server presented its pinned host key. The app talks to the servers you configure and to nothing else. Android backups and device transfer are switched off for the app, screenshots are blocked, and passphrases are stripped from every log. Two functions hand out secrets, and each asks for your fingerprint, face or password first: sending one server to another device over QR codes, and the encrypted full backup.
     - id: screen-off
       q: "Does a run continue with the screen off?"
       a: |
         Yes. On Android a run keeps going in a foreground service with a notification, so the phone can be locked while servers boot.
+    - id: armed-watch
+      q: "Can it unlock a server that reboots several times?"
+      a: |
+        Yes, with an armed watch. The shield button on the host list asks for the hosts and a time limit of 30 minutes, 1, 2 or 4 hours. Until the limit, the app unlocks each chosen host every time it returns to the pre-boot prompt, and you approve only once at the start. The keys and passphrases of these hosts stay in memory for that time. A host needs a pinned host key to be watched. A wrong passphrase or a changed host key ends the watch for all hosts. On Android the watch continues with the screen off, and the notification shows until when it is armed.
+    - id: new-phone
+      q: "How do I move to a new phone?"
+      a: |
+        Make an encrypted full backup in Settings and restore it on the new phone. The file holds the hosts, the SSH keys and the passphrases, encrypted under a backup password of at least 10 characters, and the new phone stores them in its own vault. Nobody can reset that password. A single server can instead be sent from phone to phone over QR codes. Those codes are not encrypted, so nobody else and no camera may see the screen during the transfer. Either way both phones then hold the same SSH key and passphrases. Delete them on the old phone, or give the new phone a key of its own as the setup guide recommends.
     - id: fdroid
       q: "How do I install it from F-Droid?"
       a: |

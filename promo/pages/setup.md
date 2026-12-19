@@ -1,5 +1,5 @@
 ---
-date: 2026-12-17
+date: 2026-12-19
 title: "Set up remote LUKS unlock on Debian and Ubuntu"
 description: "Prepare a Debian or Ubuntu server for remote LUKS unlock: install dropbear-initramfs, add the app's SSH key, rebuild the initramfs and add the host in the app."
 ---
@@ -103,6 +103,12 @@ Reboot the server, then tap its lock in the app, or **Unlock all**. For each ser
 4. hands the passphrase to `cryptroot-unlock` and reads its result,
 5. confirms the boot: the booted system has to answer with a different SSH host key than the pre-boot one.
 
+**Boot check** in the host form offers other checks for the last step: a TCP port, an HTTP or HTTPS request that counts any answer of a web server, or a ping to a post-boot address of its own.
+
+## Several reboots: the armed watch
+
+For a maintenance window in which a server reboots several times, tap the shield button on the host list, choose the hosts and a time limit, and tap **Arm**. Until the limit the app unlocks each chosen host every time it returns to the pre-boot prompt. A host needs a pinned host key for this, from step 6 or from a first unlock. A wrong passphrase or a changed host key ends the watch.
+
 ## When a run stops
 
 | Result | What it means |
@@ -113,6 +119,15 @@ Reboot the server, then tap its lock in the app, or **Unlock all**. For each ser
 | Wrong passphrase | The server rejected the passphrase. The app does not try again on its own, because Debian allows three tries by default. |
 | Unlocked, boot not confirmed | The passphrase was accepted, but the booted system did not answer in time, or the post-boot check of the host is off. |
 | Already up | The server answered with its post-boot host key, so nothing was sent. |
+| Watch ended | An armed watch reached its time limit. This is not an error. |
+
+## Other distributions
+
+This guide and the setup tool are for Debian and Ubuntu. **Unlock profile** in the host form also offers profiles for Fedora and RHEL with dracut-sshd, for Arch with the `encryptssh` hook of mkinitcpio-utils, and for ZFS native encryption with `zfsunlock`. They type the passphrase at the prompt of those systems and have not been tested on real servers yet.
+
+## Back up and move
+
+**Back up everything** in the settings writes the hosts, SSH keys and passphrases into one file, encrypted under a backup password. **Restore a backup** reads it on the same or on a new phone and adds what is missing there. **Send to another device** on the page of a host hands one server to another phone over QR codes. These codes are not encrypted, so nobody else and no camera may see the screen.
 
 ## Revoke a device
 
