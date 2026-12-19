@@ -151,7 +151,7 @@ final class _Connection implements SshConnection {
   Future<void> close() async => _closed = true;
 
   @override
-  Future<ExecSession> exec(String command) async {
+  Future<ExecSession> exec(String command, {bool pty = false}) async {
     await Future<void>.delayed(Duration.zero);
     if (isClosed) throw const SshConnectionLost('connection closed');
     final exec = _Exec(network);

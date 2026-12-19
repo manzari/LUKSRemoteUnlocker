@@ -56,7 +56,7 @@ final class EscapingServer
   }
 
   @override
-  Future<ExecSession> exec(String command) =>
+  Future<ExecSession> exec(String command, {bool pty = false}) =>
       throw const SshConnectionLost('unused');
 
   @override

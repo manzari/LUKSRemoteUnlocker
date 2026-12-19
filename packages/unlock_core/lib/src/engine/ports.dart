@@ -43,8 +43,8 @@ abstract interface class SshConnector {
 }
 
 abstract interface class SshConnection {
-  /// Opens an exec channel without a pty. Throws [SshConnectionLost].
-  Future<ExecSession> exec(String command);
+  /// Opens an exec channel, with a pseudo-terminal when [pty] is set. Throws [SshConnectionLost].
+  Future<ExecSession> exec(String command, {bool pty = false});
 
   bool get isClosed;
 

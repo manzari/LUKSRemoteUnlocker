@@ -259,7 +259,7 @@ UnlockProfile _readProfile(_Obj o) {
       .where((d) => d.id == driverId)
       .firstOrNull;
   if (driver == null) o.fail('driver', 'is not a known driver');
-  return UnlockProfile(
+  final profile = UnlockProfile(
     id: o.text('ref'),
     name: o.text('name'),
     driver: driver,
@@ -268,6 +268,10 @@ UnlockProfile _readProfile(_Obj o) {
     successRegex: o.optionalText('successRegex', max: _maxLongText),
     failureRegex: o.optionalText('failureRegex', max: _maxLongText),
   );
+  if (profile.validate().firstOrNull case final problem?) {
+    o.fail('promptRegex', problem);
+  }
+  return profile;
 }
 
 const _hostFields = {

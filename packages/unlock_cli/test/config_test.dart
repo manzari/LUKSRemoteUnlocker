@@ -13,6 +13,35 @@ Matcher configError(String text) => throwsA(
 );
 
 void main() {
+  test('profile presets and prompt patterns', () {
+    final c = parse('''
+defaults:
+  key_file: k
+hosts:
+  - name: fedora
+    preboot: f:2222
+    profile: fedora-dracut-sshd
+  - name: own
+    preboot: o:2222
+    command: my-unlock
+    prompt_regex: "Passphrase for (\\\\S+):"
+''');
+    expect(c.hosts[0].profile, UnlockProfile.dracutSshd);
+    expect(c.hosts[1].profile.driver, UnlockDriverKind.pty);
+    expect(c.hosts[1].profile.command, 'my-unlock');
+    expect(c.hosts[1].profile.promptRegex, r'Passphrase for (\S+):');
+    expect(
+      () => parse('hosts:\n  - {name: a, preboot: a, key_file: k, profile: nope}'),
+      configError('unknown profile nope'),
+    );
+    expect(
+      () => parse(
+        'hosts:\n  - {name: a, preboot: a, key_file: k, prompt_regex: "("}',
+      ),
+      configError('prompt pattern is invalid'),
+    );
+  });
+
   test('full host with defaults merged', () {
     final c = parse('''
 defaults:

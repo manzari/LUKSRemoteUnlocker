@@ -3,6 +3,7 @@ library;
 
 export 'src/engine/clock.dart';
 export 'src/engine/ports.dart';
+export 'src/engine/prompt_driver.dart';
 export 'src/engine/stdin_driver.dart';
 export 'src/engine/unlock_driver.dart';
 export 'src/engine/unlock_engine.dart';

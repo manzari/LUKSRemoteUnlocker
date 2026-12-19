@@ -19,14 +19,61 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   final _form = GlobalKey<FormState>();
   late final _name = TextEditingController(text: widget.profile.name);
   late final _command = TextEditingController(text: widget.profile.command);
+  late final _prompt = TextEditingController(text: widget.profile.promptRegex);
+  late final _success = TextEditingController(
+    text: widget.profile.successRegex,
+  );
+  late final _failure = TextEditingController(
+    text: widget.profile.failureRegex,
+  );
   String? _error;
 
   bool get _readOnly => widget.profile.builtIn;
+
+  bool get _pty => widget.profile.driver == UnlockDriverKind.pty;
+
+  static String? _badPattern(String? v) {
+    try {
+      RegExp(v ?? '');
+      return null;
+    } on FormatException catch (e) {
+      return 'Not a valid pattern: ${e.message}';
+    }
+  }
+
+  Widget _pattern(
+    String key,
+    TextEditingController controller,
+    String label,
+    String helper, {
+    bool required = false,
+  }) => Padding(
+    padding: const EdgeInsets.only(top: 12),
+    child: TextFormField(
+      key: ValueKey(key),
+      controller: controller,
+      readOnly: _readOnly,
+      autocorrect: false,
+      enableSuggestions: false,
+      style: const TextStyle(fontFamily: 'monospace'),
+      decoration: InputDecoration(
+        labelText: label,
+        helperText: helper,
+        helperMaxLines: 3,
+      ),
+      validator: (v) => required && (v ?? '').isEmpty
+          ? 'Enter a pattern'
+          : _badPattern(v),
+    ),
+  );
 
   @override
   void dispose() {
     _name.dispose();
     _command.dispose();
+    _prompt.dispose();
+    _success.dispose();
+    _failure.dispose();
     super.dispose();
   }
 
@@ -51,9 +98,18 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       await ref
           .read(profileRepositoryProvider)
           .save(
-            widget.profile.copyWith(
+            UnlockProfile(
+              id: widget.profile.id,
               name: _name.text.trim(),
               command: _command.text.trim(),
+              driver: widget.profile.driver,
+              promptRegex: _pty ? _prompt.text : null,
+              successRegex: _pty && _success.text.isNotEmpty
+                  ? _success.text
+                  : null,
+              failureRegex: _pty && _failure.text.isNotEmpty
+                  ? _failure.text
+                  : null,
             ),
           );
       if (mounted) Navigator.pop(context);
@@ -102,9 +158,14 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           padding: const EdgeInsets.all(16),
           children: [
             if (_readOnly) ...[
-              const Text(
-                'Built-in profiles are read-only. Copy this one to change the '
-                'command.',
+              Text(
+                _pty
+                    ? 'Built-in profiles are read-only. This one follows the '
+                          'documented prompts of the system and has not been '
+                          'tested on a real server yet. Copy it to change the '
+                          'command or the patterns.'
+                    : 'Built-in profiles are read-only. Copy this one to '
+                          'change the command.',
               ),
               const SizedBox(height: 16),
             ],
@@ -118,11 +179,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             ),
             const SizedBox(height: 12),
             InputDecorator(
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 labelText: 'Driver',
-                helperText:
-                    'stdin: passphrase on standard input, result from the '
-                    'exit code',
+                helperText: _pty
+                    ? 'pty: the command runs in a terminal and the passphrase '
+                          'is typed at its prompt'
+                    : 'stdin: passphrase on standard input, result from the '
+                          'exit code',
                 helperMaxLines: 2,
               ),
               child: Text(widget.profile.driver.id),
@@ -135,13 +198,38 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               autocorrect: false,
               enableSuggestions: false,
               style: const TextStyle(fontFamily: 'monospace'),
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 labelText: 'Command',
-                helperText: 'Run on the pre-boot server without a terminal',
+                helperText: _pty
+                    ? 'Run on the pre-boot server in a terminal'
+                    : 'Run on the pre-boot server without a terminal',
               ),
               validator: (v) =>
                   (v ?? '').trim().isEmpty ? 'Enter a command' : null,
             ),
+            if (_pty) ...[
+              _pattern(
+                'profile-prompt',
+                _prompt,
+                'Prompt pattern',
+                'Regular expression that finds the passphrase prompt. Group '
+                    '1, if there is one, is the disk name. A second prompt '
+                    'for the same disk counts as Wrong passphrase.',
+                required: true,
+              ),
+              _pattern(
+                'profile-success',
+                _success,
+                'Success pattern (optional)',
+                'Output that means the unlock is done.',
+              ),
+              _pattern(
+                'profile-failure',
+                _failure,
+                'Failure pattern (optional)',
+                'Output that means the passphrase was rejected.',
+              ),
+            ],
             if (_readOnly) ...[
               const SizedBox(height: 24),
               FilledButton.icon(

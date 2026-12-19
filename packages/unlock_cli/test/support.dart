@@ -106,7 +106,7 @@ final class _Connection implements SshConnection {
   final String host;
 
   @override
-  Future<ExecSession> exec(String command) =>
+  Future<ExecSession> exec(String command, {bool pty = false}) =>
       throw const SshConnectionLost('fake');
 
   @override

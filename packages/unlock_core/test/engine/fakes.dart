@@ -117,6 +117,7 @@ final class FakeServer {
   bool execBroken = false;
 
   final received = <Uint8List>[];
+  final ptyRequests = <bool>[];
   final connections = <FakeConnection>[];
   int connects = 0;
   int authAttempts = 0;
@@ -292,8 +293,9 @@ final class FakeConnection implements SshConnection {
   Future<void> close() async => closed = true;
 
   @override
-  Future<ExecSession> exec(String command) async {
+  Future<ExecSession> exec(String command, {bool pty = false}) async {
     await Future<void>.delayed(Duration.zero);
+    server.ptyRequests.add(pty);
     if (closed || server.execBroken) {
       throw const SshConnectionLost('connection closed');
     }
@@ -353,9 +355,15 @@ final class FakeExec implements ExecSession {
   @override
   Future<int?> get exitCode => _exit.future;
 
+  final _typed = StreamController<Uint8List>.broadcast();
+
+  /// What was written, chunk by chunk, for scripts that read a terminal.
+  Stream<Uint8List> get typed => _typed.stream;
+
   @override
   void write(Uint8List data) {
     _stdin.add(data);
+    _typed.add(Uint8List.fromList(data));
     if (writeError case final e?) Error.throwWithStackTrace(e, StackTrace.current);
   }
 

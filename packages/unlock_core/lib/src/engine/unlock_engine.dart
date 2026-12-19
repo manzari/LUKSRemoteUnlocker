@@ -11,6 +11,7 @@ import '../model/host_key.dart';
 import '../model/unlock_profile.dart';
 import 'clock.dart';
 import 'ports.dart';
+import 'prompt_driver.dart';
 import 'stdin_driver.dart';
 import 'unlock_driver.dart';
 
@@ -74,7 +75,12 @@ final class UnlockEngine {
     this.clock = const SystemClock(),
     this.timings = const EngineTimings(),
     Map<UnlockDriverKind, UnlockDriver>? drivers,
-  }) : drivers = drivers ?? const {UnlockDriverKind.stdin: StdinDriver()};
+  }) : drivers =
+           drivers ??
+           const {
+             UnlockDriverKind.stdin: StdinDriver(),
+             UnlockDriverKind.pty: PromptDriver(),
+           };
 
   final Reachability reachability;
   final SshConnector ssh;

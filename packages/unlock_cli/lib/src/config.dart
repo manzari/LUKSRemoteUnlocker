@@ -72,6 +72,10 @@ final class CliConfig {
     'legacy_algorithms',
     'enabled',
     'command',
+    'profile',
+    'prompt_regex',
+    'success_regex',
+    'failure_regex',
   };
   static const _defaultKeys = {
     'user',
@@ -82,6 +86,10 @@ final class CliConfig {
     'boot_timeout',
     'legacy_algorithms',
     'command',
+    'profile',
+    'prompt_regex',
+    'success_regex',
+    'failure_regex',
   };
 
   /// [environment] supplies HOME for `~/` paths (default: the process environment).
@@ -267,6 +275,35 @@ final class CliConfig {
       }
     }
     final command = str('command');
+    final presetId = str('profile');
+    final preset = presetId == null
+        ? UnlockProfile.debian
+        : UnlockProfile.builtIns.where((p) => p.id == presetId).firstOrNull;
+    if (preset == null) {
+      throw ConfigException(
+        '$at: profile: unknown profile $presetId; use one of '
+        '${UnlockProfile.builtIns.map((p) => p.id).join(', ')}',
+      );
+    }
+    final prompt = str('prompt_regex') ?? preset.promptRegex;
+    final custom = UnlockProfile(
+      id: 'custom',
+      name: 'custom',
+      command: command ?? preset.command,
+      driver: prompt == null ? preset.driver : UnlockDriverKind.pty,
+      promptRegex: prompt,
+      successRegex: str('success_regex') ?? preset.successRegex,
+      failureRegex: str('failure_regex') ?? preset.failureRegex,
+    );
+    final changed = [
+      'command',
+      'prompt_regex',
+      'success_regex',
+      'failure_regex',
+    ].any((k) => h[k] != null);
+    if (changed && custom.validate().isNotEmpty) {
+      throw ConfigException('$at: ${custom.validate().join('; ')}');
+    }
 
     final host = Host(
       id: name,
@@ -302,14 +339,7 @@ final class CliConfig {
       host: host,
       keyFile: keyFile == null ? null : path('key_file', keyFile),
       keyLabel: keyLabel,
-      profile: command == null
-          ? UnlockProfile.debian
-          : UnlockProfile.debian.copyWith(
-              id: 'custom',
-              name: 'custom',
-              command: command,
-              builtIn: false,
-            ),
+      profile: changed ? custom : preset,
       passphraseFile: passphraseFile == null
           ? null
           : path('passphrase_file', passphraseFile),

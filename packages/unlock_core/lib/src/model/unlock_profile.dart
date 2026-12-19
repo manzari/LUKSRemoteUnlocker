@@ -36,7 +36,40 @@ final class UnlockProfile {
     builtIn: true,
   );
 
-  static const builtIns = [debian];
+  /// Fedora/RHEL with `dracut-sshd`; also Arch with the systemd hooks.
+  static const dracutSshd = UnlockProfile(
+    id: 'fedora-dracut-sshd',
+    name: 'Fedora/RHEL dracut-sshd',
+    command: 'systemd-tty-ask-password-agent --watch',
+    driver: UnlockDriverKind.pty,
+    builtIn: true,
+    promptRegex: r'Please enter passphrase for disk ([^:]+):',
+  );
+
+  /// Arch with the `encryptssh` hook of mkinitcpio-utils, whose login shell asks by itself.
+  static const archEncryptSsh = UnlockProfile(
+    id: 'arch-mkinitcpio-encryptssh',
+    name: 'Arch mkinitcpio encryptssh',
+    command: 'cryptsetup_shell',
+    driver: UnlockDriverKind.pty,
+    builtIn: true,
+    promptRegex: r'Enter passphrase for ([^:]+):',
+    failureRegex: r'No key available with this passphrase',
+  );
+
+  /// ZFS native encryption with `zfsunlock` of zfs-initramfs.
+  static const zfsUnlock = UnlockProfile(
+    id: 'zfs-zfsunlock',
+    name: 'ZFS zfsunlock',
+    command: 'zfsunlock',
+    driver: UnlockDriverKind.pty,
+    builtIn: true,
+    promptRegex: r"Enter passphrase for '([^']+)':",
+    successRegex: r'Password for .+ accepted',
+    failureRegex: r'Incorrect key|Wrong password',
+  );
+
+  static const builtIns = [debian, dracutSshd, archEncryptSsh, zfsUnlock];
 
   final String id;
   final String name;
@@ -44,10 +77,36 @@ final class UnlockProfile {
   final UnlockDriverKind driver;
   final String command;
 
-  // pty driver only (after v1)
+  /// pty driver: finds a passphrase prompt; group 1, if any, is the disk name.
   final String? promptRegex;
+
+  /// pty driver, optional: output that means the unlock is done.
   final String? successRegex;
+
+  /// pty driver, optional: output that means the passphrase was rejected.
   final String? failureRegex;
+
+  /// Problems with the patterns, empty when the profile is usable.
+  List<String> validate() {
+    String? bad(String what, String? pattern) {
+      if (pattern == null) return null;
+      try {
+        RegExp(pattern);
+        return null;
+      } on FormatException catch (e) {
+        return '$what pattern is invalid: ${e.message}';
+      }
+    }
+
+    return [
+      if (command.trim().isEmpty) 'command is empty',
+      if (driver == UnlockDriverKind.pty && (promptRegex ?? '').isEmpty)
+        'the pty driver needs a prompt pattern',
+      ?bad('prompt', promptRegex),
+      ?bad('success', successRegex),
+      ?bad('failure', failureRegex),
+    ];
+  }
 
   UnlockProfile copyWith({
     String? id,

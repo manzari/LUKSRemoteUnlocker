@@ -71,7 +71,7 @@ Borrowed: host-key pinning from cryptsetup-ssh-unlocker, and the per-host state 
 **Unlock profiles**
 
 - A profile = driver + command. v1 has one driver, `stdin`, and one built-in profile, Debian/Ubuntu `cryptroot-unlock`. The user can copy it and change the command.
-- The second driver, `pty` (prompt-matching), and the Fedora, Arch and ZFS presets come after v1. The profile record already carries the fields for it.
+- The second driver, `pty` (prompt-matching), and the Fedora, Arch and ZFS presets were added after v1. It runs the command in a pseudo-terminal, types the passphrase when the prompt pattern matches, treats a second prompt for the same disk as a rejected passphrase, and leaves the verdict to the boot check when the server drops the connection. The presets are written from the documented prompts and still need a transcript from a real VM each.
 
 **Runs**
 
@@ -288,7 +288,7 @@ Phases 1, 3 and 4 do not depend on each other and can run as parallel subagents 
 In this order unless priorities change:
 
 1. **Armed watch** (done). One fingerprint, pick hosts and a time limit (default 2 h), secrets held in memory only; the engine loops per host: wait for the pinned pre-boot key → unlock → wait for boot → wait for the pre-boot key to appear again. Android (foreground service) and CLI/desktop only. Ends on timeout, on cancel, or on any Wrong passphrase or Host key mismatch.
-2. **`pty` driver** with prompt, success and failure patterns, and presets for Fedora/RHEL dracut-sshd (`systemd-tty-ask-password-agent`), Arch mkinitcpio and ZFS, each finished against a real VM transcript.
+2. **`pty` driver** (driver and presets done, VM transcripts open) with prompt, success and failure patterns, and presets for Fedora/RHEL dracut-sshd (`systemd-tty-ask-password-agent`), Arch mkinitcpio and ZFS, each finished against a real VM transcript.
 3. **More post-boot checks:** ICMP (`dart_ping` 10.x, which now bundles its iOS engine) and HTTP.
 4. **Encrypted full backup:** database export plus a password slot; restore creates a new biometric slot.
 5. **macOS and Windows** builds (macOS can use Touch ID through biometric\_vault; Windows uses the password slot).

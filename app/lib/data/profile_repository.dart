@@ -59,8 +59,12 @@ final class ProfileRepository {
   static List<UnlockProfile> _sorted(List<ProfileRow> rows) =>
       rows.map(toProfile).toList()..sort((a, b) {
         if (a.builtIn != b.builtIn) return a.builtIn ? -1 : 1;
+        if (a.builtIn) return _builtInOrder(a) - _builtInOrder(b);
         return a.name.toLowerCase().compareTo(b.name.toLowerCase());
       });
+
+  static int _builtInOrder(UnlockProfile p) =>
+      UnlockProfile.builtIns.indexWhere((b) => b.id == p.id);
 
   static UnlockProfile toProfile(ProfileRow r) => UnlockProfile(
     id: r.id,

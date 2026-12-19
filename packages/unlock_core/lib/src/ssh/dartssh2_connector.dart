@@ -241,9 +241,12 @@ final class _Connection implements SshConnection {
   bool get isClosed => _closing || _client.isClosed;
 
   @override
-  Future<ExecSession> exec(String command) async {
+  Future<ExecSession> exec(String command, {bool pty = false}) async {
     if (isClosed) throw const SshConnectionLost('connection closed');
-    final opening = _client.execute(command);
+    final opening = _client.execute(
+      command,
+      pty: pty ? const SSHPtyConfig(type: 'dumb', width: 200) : null,
+    );
     final settled = opening.then((_) {}, onError: (Object _) {});
     _opening.add(settled);
     try {

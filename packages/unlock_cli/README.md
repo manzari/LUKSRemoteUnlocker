@@ -71,6 +71,7 @@ hosts:
     legacy_algorithms: false   # also offer ssh-rsa (SHA-1) host keys, SHA-1 key exchange and CBC
     enabled: true              # false: skipped by --all and --group
     command: cryptroot-unlock  # unlock command (Debian/Ubuntu default)
+    # profile: fedora-dracut-sshd   # preset for another system, see "Other distributions"
     passphrase_file: secrets/nas.pass        # optional; this host does not use the stdin passphrase
     # secret: nas              # or a secret label from the vault (not both)
     disk_passphrase_files:                   # optional per-disk overrides
@@ -84,6 +85,28 @@ Relative paths are relative to the config file; a leading `~/` is the home direc
 Every host needs `key_file` or `key`, from the host or from `defaults`; one set on the host replaces the one from `defaults`, and setting both on one level is an error. `secret` and `passphrase_file` exclude each other, and a disk may appear in `disk_passphrase_files` or `disk_secrets`, not both.
 
 When the type is given in `preboot_host_key`, only that host-key type is offered to the server, so a server with several host keys cannot cause a false mismatch. Use the type and fingerprint exactly as `ssh-keygen -lf` or `bench-ctl fingerprint` print them; RSA keys are `ssh-rsa`.
+
+## Other distributions
+
+Without `profile`, a host is unlocked the Debian/Ubuntu way: the command runs without a terminal, the passphrase goes to its standard input and the exit code is the result. A profile with a prompt pattern works differently: the command runs in a pseudo-terminal, and the passphrase is typed when the output matches the pattern.
+
+| `profile` | System | Command |
+| --- | --- | --- |
+| `debian-cryptroot-unlock` | Debian, Ubuntu with `dropbear-initramfs` (default) | `cryptroot-unlock` |
+| `fedora-dracut-sshd` | Fedora, RHEL and others with `dracut-sshd`; Arch with the systemd hooks | `systemd-tty-ask-password-agent --watch` |
+| `arch-mkinitcpio-encryptssh` | Arch with the `encryptssh` hook of mkinitcpio-utils | `cryptsetup_shell` |
+| `zfs-zfsunlock` | ZFS native encryption with `zfsunlock` of zfs-initramfs | `zfsunlock` |
+
+The three presets other than Debian follow the documented prompts of these systems. They have not been tested on real servers yet. If your server prints different text, set the patterns yourself; they are Dart regular expressions, and `profile`, `command` and the patterns can also be set in `defaults`:
+
+```yaml
+    command: my-unlock
+    prompt_regex: "Enter passphrase for ([^:]+):"   # required for a prompt; group 1 is the disk name
+    success_regex: "unlocked"                       # optional: this output means done
+    failure_regex: "No key available"               # optional: this output means Wrong passphrase
+```
+
+A second prompt for the same disk also counts as Wrong passphrase, and the passphrase is never typed twice for one disk. When the server closes the connection after the passphrase, which is what a booting system does, the host goes on to the boot check, which decides the result.
 
 ## Vault
 

@@ -359,9 +359,9 @@ void main() {
   });
 
   group('profiles', () {
-    test('the Debian profile is seeded and read-only', () async {
+    test('the built-in profiles are seeded and read-only', () async {
       final all = await profiles.all();
-      expect(all.single, UnlockProfile.debian);
+      expect(all, UnlockProfile.builtIns);
       await expectLater(
         profiles.save(UnlockProfile.debian.copyWith(command: 'x')),
         throwsA(isA<ReadOnlyProfileException>()),
@@ -389,7 +389,7 @@ void main() {
       );
       final list = await profiles.watchAll().first;
       expect(list.first.builtIn, isTrue);
-      expect(list, hasLength(2));
+      expect(list, hasLength(UnlockProfile.builtIns.length + 1));
 
       await hosts.save(host('alpha', profileId: copy.id));
       await expectLater(

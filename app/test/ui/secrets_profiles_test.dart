@@ -194,7 +194,7 @@ void main() {
       expect(find.text('Mine'), findsOneWidget);
 
       final all = await ProfileRepository(app.db, HostRepository(app.db)).all();
-      expect(all, hasLength(2));
+      expect(all, hasLength(UnlockProfile.builtIns.length + 1));
       expect(all.first, UnlockProfile.debian);
       expect(all.last.name, 'Mine');
       expect(all.last.command, '/usr/bin/cryptroot-unlock');

@@ -113,8 +113,13 @@ After a transfer both devices hold the same SSH key and the same passphrases, so
 
 ### Unlock profiles
 
-- A profile is the command that unlocks a server. The built-in one is `cryptroot-unlock` for Debian and Ubuntu.
-- A copy of the built-in profile lets you change the command, for a system whose unlock command reads the passphrase from standard input and reports the result in its exit code.
+A profile says how a server is unlocked: the command, and one of two ways to hand over the passphrase.
+
+- **stdin.** The command runs without a terminal, the passphrase goes to its standard input, and the exit code is the result. This is the built-in `cryptroot-unlock` profile for Debian and Ubuntu.
+- **pty.** The command runs in a pseudo-terminal, and the passphrase is typed when the output matches the profile's prompt pattern. Optional patterns name the output that means done and the output that means the passphrase was rejected. A second prompt for the same disk also counts as Wrong passphrase, and a passphrase is never typed twice for one disk. When the server closes the connection after the passphrase, as a booting system does, the boot check decides the result.
+- **Presets for other systems,** all with the pty driver: Fedora and RHEL with `dracut-sshd` (`systemd-tty-ask-password-agent --watch`, which also fits Arch with the systemd hooks), Arch with the `encryptssh` hook of mkinitcpio-utils, and ZFS native encryption with `zfsunlock`. These three follow the documented prompts of the systems and have not been tested on real servers yet.
+- Built-in profiles are read-only. A copy lets you change the command and, for a pty profile, the patterns.
+- The command line has the same presets as `profile:` in the hosts file, and `prompt_regex`, `success_regex` and `failure_regex` for your own.
 
 ### Vault and security
 
@@ -147,7 +152,7 @@ After a transfer both devices hold the same SSH key and the same passphrases, so
 | Command line (`luks-unlock`) | Works |
 | iOS | Not finished and not yet tested on a device |
 
-Servers: Debian and Ubuntu with `dropbear-initramfs`.
+Servers: Debian and Ubuntu with `dropbear-initramfs`. Presets for Fedora and RHEL (`dracut-sshd`), Arch (mkinitcpio) and ZFS exist but are not tested on real servers yet. The setup tool is for Debian and Ubuntu only.
 
 ### Command line
 
@@ -162,7 +167,7 @@ Servers: Debian and Ubuntu with `dropbear-initramfs`.
 
 In this order unless priorities change:
 
-1. **More distributions.** A second driver that answers a prompt, with presets for Fedora and RHEL (dracut-sshd), Arch (mkinitcpio) and ZFS.
+1. **More distributions, tested.** The prompt driver and the presets for Fedora and RHEL, Arch and ZFS are in the app; each preset still has to be confirmed against a real server.
 2. **More post-boot checks.** ICMP ping and HTTP.
 3. **Encrypted full backup.** An export that includes the secrets, protected by a password.
 4. **macOS and Windows** builds.
