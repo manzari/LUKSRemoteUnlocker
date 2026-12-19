@@ -8,6 +8,8 @@ import 'data/key_repository.dart';
 import 'data/profile_repository.dart';
 import 'data/secret_repository.dart';
 import 'data/settings_repository.dart';
+import 'scan/qr_camera.dart';
+import 'scan/qr_decoder.dart';
 import 'services/config_transfer.dart';
 import 'services/key_import.dart';
 import 'services/platform_services.dart';
@@ -111,6 +113,11 @@ final keyImporterProvider = Provider<KeyImporter>((ref) => importKeyInIsolate);
 final platformServicesProvider = Provider<PlatformServices>(
   (ref) => const PluginPlatformServices(),
 );
+
+/// The in-app QR code scanner; unavailable on Linux desktop.
+final qrCameraProvider = Provider<QrCamera>((ref) => const PluginQrCamera());
+
+final qrDecoderProvider = Provider<QrDecoder>((ref) => decodeQrInIsolate);
 
 /// Phase 6 entry: decrypts what a run needs after one unlock.
 final runPreparationProvider = Provider(

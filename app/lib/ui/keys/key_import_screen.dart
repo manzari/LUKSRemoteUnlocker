@@ -7,10 +7,12 @@ import 'package:unlock_core/keys.dart';
 
 import '../../data/errors.dart';
 import '../../providers.dart';
+import '../../scan/scan_payloads.dart';
 import '../../services/key_import.dart';
 import '../common/label_dialog.dart';
 import '../common/messages.dart';
 import '../common/password_fields.dart';
+import '../scan/qr_scan_screen.dart';
 import '../vault/unlock.dart';
 import 'key_detail_screen.dart';
 
@@ -28,6 +30,7 @@ class _KeyImportScreenState extends ConsumerState<KeyImportScreen> {
   final _passphrase = TextEditingController();
   Uint8List? _file;
   String? _fileName;
+  bool _scanned = false;
   bool _busy = false;
   String? _keyError;
   String? _passphraseError;
@@ -50,6 +53,30 @@ class _KeyImportScreenState extends ConsumerState<KeyImportScreen> {
     f?.fillRange(0, f.length, 0);
     _file = null;
     _fileName = null;
+    _scanned = false;
+  }
+
+  Future<void> _scan() async {
+    final scanned = await scanQrCode<Uint8List>(
+      context,
+      title: 'Scan a private key',
+      hint: 'Point the camera at the QR code of the private key.',
+      onCode: (code) => looksLikePrivateKey(code)
+          ? ScanDone(Uint8List.fromList(code))
+          : const ScanRejected('This code does not hold a private key.'),
+    );
+    if (scanned == null) return;
+    if (!mounted) {
+      scanned.fillRange(0, scanned.length, 0);
+      return;
+    }
+    setState(() {
+      _wipeFile();
+      _file = scanned;
+      _fileName = 'QR code';
+      _scanned = true;
+      _keyError = null;
+    });
   }
 
   Future<void> _pick() async {
@@ -165,23 +192,39 @@ class _KeyImportScreenState extends ConsumerState<KeyImportScreen> {
               validator: (v) => validateLabel(v, taken),
             ),
             const SizedBox(height: 16),
-            Row(
+            Wrap(
+              spacing: 12,
+              runSpacing: 8,
               children: [
                 OutlinedButton.icon(
                   onPressed: _busy ? null : _pick,
                   icon: const Icon(Icons.file_open_outlined),
                   label: const Text('Choose file'),
                 ),
-                const SizedBox(width: 12),
+                if (ref.watch(qrCameraProvider).available)
+                  OutlinedButton.icon(
+                    key: const ValueKey('key-scan'),
+                    onPressed: _busy ? null : _scan,
+                    icon: const Icon(Icons.qr_code_scanner),
+                    label: const Text('Scan QR code'),
+                  ),
+              ],
+            ),
+            Row(
+              children: [
                 Expanded(
                   child: Text(
-                    _fileName == null ? 'or paste below' : 'File: $_fileName',
+                    _fileName == null
+                        ? 'or paste below'
+                        : _scanned
+                        ? 'Scanned from a QR code'
+                        : 'File: $_fileName',
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
                 if (_fileName != null)
                   IconButton(
-                    tooltip: 'Forget file',
+                    tooltip: _scanned ? 'Forget scanned key' : 'Forget file',
                     onPressed: () => setState(_wipeFile),
                     icon: const Icon(Icons.close),
                   ),

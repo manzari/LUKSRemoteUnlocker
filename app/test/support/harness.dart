@@ -12,12 +12,15 @@ import 'package:luks_remote_unlocker/data/database.dart';
 import 'package:luks_remote_unlocker/data/drift_vault_store.dart';
 import 'package:luks_remote_unlocker/data/settings_repository.dart';
 import 'package:luks_remote_unlocker/providers.dart';
+import 'package:luks_remote_unlocker/scan/qr_decoder.dart';
 import 'package:luks_remote_unlocker/services/key_import.dart';
 import 'package:luks_remote_unlocker/services/platform_services.dart';
 import 'package:luks_remote_unlocker/vault/biometric_slot.dart';
 import 'package:luks_remote_unlocker/vault/vault_controller.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:unlock_core/vault.dart';
+
+import 'fake_camera.dart';
 
 const fastParams = Argon2Params(memoryKiB: 64, iterations: 1, parallelism: 1);
 
@@ -257,12 +260,19 @@ final class FakePlatformServices implements PlatformServices {
 }
 
 final class TestApp {
-  TestApp(this.db, this.container, this.biometrics, this.services);
+  TestApp(
+    this.db,
+    this.container,
+    this.biometrics,
+    this.services,
+    this.camera,
+  );
 
   final AppDatabase db;
   final ProviderContainer container;
   final BiometricSlotPlatform biometrics;
   final FakePlatformServices services;
+  final FakeQrCamera camera;
 
   VaultController get vault => container.read(vaultControllerProvider.notifier);
 
@@ -273,6 +283,7 @@ List<Override> appOverrides(
   AppDatabase db, {
   required BiometricSlotPlatform biometrics,
   required FakePlatformServices services,
+  required FakeQrCamera camera,
 }) => [
   databaseProvider.overrideWithValue(db),
   biometricSlotProvider.overrideWithValue(biometrics),
@@ -280,6 +291,8 @@ List<Override> appOverrides(
   argon2ParamsProvider.overrideWithValue(fastParams),
   keyImporterProvider.overrideWithValue(importKeyInline),
   platformServicesProvider.overrideWithValue(services),
+  qrCameraProvider.overrideWithValue(camera),
+  qrDecoderProvider.overrideWithValue(decodeQrInline),
 ];
 
 /// Pumps the whole app on an in-memory database; [setUpVault] creates a password vault and leaves it unlocked.
@@ -296,10 +309,16 @@ Future<TestApp> pumpApp(
   addTearDown(tester.view.reset);
   final db = memoryDatabase();
   final services = FakePlatformServices();
+  final camera = FakeQrCamera();
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
-        ...appOverrides(db, biometrics: biometrics, services: services),
+        ...appOverrides(
+          db,
+          biometrics: biometrics,
+          services: services,
+          camera: camera,
+        ),
         ...overrides,
       ],
       child: const LuksRemoteUnlockerApp(),
@@ -309,7 +328,7 @@ Future<TestApp> pumpApp(
   final container = ProviderScope.containerOf(
     tester.element(find.byType(LuksRemoteUnlockerApp)),
   );
-  final app = TestApp(db, container, biometrics, services);
+  final app = TestApp(db, container, biometrics, services, camera);
   if (setUpVault) {
     await app.vault.setUp(
       password: bytesOf(fakeMasterPassword),

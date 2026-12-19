@@ -31,7 +31,7 @@ What LUKS Remote Unlocker does today, and what is planned. The reasons behind th
 ### SSH keys
 
 - Generate an Ed25519 key in the app.
-- Import an existing private key from a file or by pasting it: OpenSSH (Ed25519, RSA, ECDSA), PEM RSA or EC, with or without a key passphrase. The key is decrypted once and stored in the vault.
+- Import an existing private key from a file, by pasting it or by scanning a QR code: OpenSSH (Ed25519, RSA, ECDSA), PEM RSA or EC, with or without a key passphrase. The key is decrypted once and stored in the vault.
 - Show the public key as an `authorized_keys` line, copy it, share it or show it as a QR code.
 - One key can serve many hosts. The key's page lists the hosts that use it.
 - A private key is never shown or exported again.
@@ -39,9 +39,25 @@ What LUKS Remote Unlocker does today, and what is planned. The reasons behind th
 ### Disk passphrases
 
 - Named passphrases. One passphrase can serve several hosts, and its page lists them.
+- Typed in, or scanned from a QR code when a passphrase is added or replaced.
 - Hidden by default. Reveal asks for the fingerprint, face or password again.
 - Never copied to the clipboard.
 - Stored and sent as the exact UTF-8 bytes that were typed, with no trailing newline.
+
+### QR code scanner
+
+A private key or a disk passphrase gets onto the phone without passing through another app: no separate scanner app, no file manager, no clipboard, no messenger.
+
+- **Where.** A "Scan QR code" button on the screen that imports an SSH key, next to the file picker and the paste field, and on the form that adds or replaces a disk passphrase.
+- **SSH key.** The code holds the private key as text, in any format the import accepts. A scanned key takes the same path as a key from a file: if it is encrypted, the app asks for the key passphrase, then it stores the key in the vault. A code that holds no private key is refused and the scanner stays open.
+- **Disk passphrase.** The content of the code becomes the passphrase, byte for byte. One trailing newline is removed, because a code made from a file usually carries the newline at the end of that file. A scanned passphrase is not shown in the form.
+- **Inside the app.** The camera preview and the decoder are part of the app. The code is decoded on the device, without a network connection and without Google Play services, so the F-Droid build works the same way.
+- **Secret handling.** The scanned bytes are held in memory only and overwritten after the import. They never reach the clipboard, a log or a file, and no camera image is saved. The scanner closes after one code, and it releases the camera while the app is in the background.
+- **Permission.** Android asks for the camera permission when the scanner opens for the first time. Without it, the file picker and the paste field work as before. The app needs no camera permission for anything else.
+- **Platforms.** Android, and iOS once that build is finished. The Linux desktop app and the command line keep the file import.
+- **Size limit.** One QR code holds at most 2953 bytes. An Ed25519 key is about 400 bytes and scans easily. RSA keys are much larger, and a 4096-bit RSA key does not fit, so it still needs the file import.
+
+`qrencode -t ANSIUTF8 -r unlock_ed25519`, run in the folder of the key, draws the code in the terminal and writes no image file.
 
 ### Unlock profiles
 
@@ -89,22 +105,7 @@ Servers: Debian and Ubuntu with `dropbear-initramfs`.
 
 ## Planned
 
-The first three features share one QR code scanner that is part of the app.
-
-### Scan a QR code to import an SSH key or a disk passphrase
-
-When a credential is added, the app scans a QR code with its own scanner. A private key or a disk passphrase then gets onto the phone without passing through another app: no separate scanner app, no file manager, no clipboard, no messenger.
-
-- **Where.** A "Scan QR code" button on the screen that imports an SSH key, next to the file picker and the paste field, and on the form that adds or replaces a disk passphrase.
-- **SSH key.** The code holds the private key as text, in any format the import accepts today. A scanned key takes the same path as a key from a file: if it is encrypted, the app asks for the key passphrase, then it stores the key in the vault.
-- **Disk passphrase.** The text of the code becomes the passphrase, as UTF-8 bytes. One trailing newline is removed, because a code made from a file usually carries the newline at the end of that file.
-- **Inside the app.** The camera preview and the decoder are part of the app. The code is decoded on the device, without a network connection and without Google Play services, so the F-Droid build works the same way.
-- **Secret handling.** The scanned bytes are held in memory only and overwritten after the import. They never reach the clipboard, a log or a file, and no camera image is saved. The scanner closes after one code.
-- **Permission.** Android asks for the camera permission when the scanner opens for the first time. Without it, the file picker and the paste field work as before. The app needs no camera permission for anything else.
-- **Platforms.** Android, and iOS once that build is finished. The Linux desktop app and the command line keep the file import.
-- **Size limit.** One QR code holds at most 2953 bytes. An Ed25519 key is about 400 bytes and scans easily. RSA keys are much larger, and a 4096-bit RSA key does not fit, so it still needs the file import.
-
-Until the setup tool below exists, `qrencode -t ANSIUTF8 -r unlock_ed25519`, run in the folder of the key, draws the code in the terminal and writes no image file.
+Both features use the QR code scanner that is part of the app.
 
 ### Setup tool for the server
 

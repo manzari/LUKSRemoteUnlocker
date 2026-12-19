@@ -55,6 +55,11 @@ data_flows:
         Fingerprint or face unlock (optional, switched on in the app): the
         check is carried out by your device, and the app never receives
         biometric data.
+      - >-
+        Camera (optional, asked for when you open the QR code scanner): to
+        read a QR code you hold in front of it, for example one with an SSH
+        key or a disk passphrase. The picture is evaluated on your device
+        only and is not stored.
   # Served from the same host as the landing page.
   fdroid_repo:
     enabled: true
