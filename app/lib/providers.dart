@@ -11,6 +11,7 @@ import 'data/settings_repository.dart';
 import 'scan/qr_camera.dart';
 import 'scan/qr_decoder.dart';
 import 'services/config_transfer.dart';
+import 'services/host_transfer.dart';
 import 'services/key_import.dart';
 import 'services/platform_services.dart';
 import 'services/run_preparation.dart';
@@ -136,5 +137,15 @@ final configTransferProvider = Provider(
     ref.watch(keyRepositoryProvider),
     ref.watch(secretRepositoryProvider),
     ref.watch(profileRepositoryProvider),
+  ),
+);
+
+final hostTransferProvider = Provider(
+  (ref) => HostTransfer(
+    ref.watch(databaseProvider),
+    ref.watch(configTransferProvider),
+    ref.watch(keyRepositoryProvider),
+    ref.watch(secretRepositoryProvider),
+    ref.watch(keyImporterProvider),
   ),
 );

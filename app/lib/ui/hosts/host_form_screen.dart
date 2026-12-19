@@ -8,6 +8,7 @@ import '../../providers.dart';
 import '../common/messages.dart';
 import '../vault/unlock.dart';
 import 'host_scan.dart';
+import 'host_send_screen.dart';
 
 const int defaultPrebootPort = 2222;
 
@@ -296,6 +297,12 @@ class _HostFormScreenState extends ConsumerState<HostFormScreen> {
       appBar: AppBar(
         title: Text(_isNew ? 'New host' : 'Edit host'),
         actions: [
+          if (!_isNew)
+            IconButton(
+              tooltip: 'Send to another device',
+              icon: const Icon(Icons.send_to_mobile),
+              onPressed: () => sendHost(context, ref, widget.host!.id),
+            ),
           if (!_isNew)
             IconButton(
               tooltip: 'Delete host',

@@ -125,16 +125,35 @@ final class ConfigTransfer {
   Future<ConfigExport> export({DateTime? now}) => _db.transaction(() async {
     final rows = await _db.select(_db.hosts).get();
     final hosts = await _hosts.all();
+    final file = await _describe(hosts, now, allProfiles: true);
+    return ConfigExport(
+      bytes: file.encode(),
+      hosts: hosts.length,
+      profiles: file.profiles.length,
+      unreadable: rows.length - hosts.length,
+    );
+  });
+
+  /// One host as an export describes it, with its custom profile if it has one.
+  Future<ConfigFile> describe(Host host, {DateTime? now}) =>
+      _db.transaction(() => _describe([host], now, allProfiles: false));
+
+  Future<ConfigFile> _describe(
+    List<Host> hosts,
+    DateTime? now, {
+    required bool allProfiles,
+  }) async {
     final keys = {for (final k in await _keys.all()) k.id: k};
     final secrets = {for (final s in await _secrets.all()) s.id: s.label};
     final profiles = [
       for (final p in await _profiles.all())
-        if (!p.builtIn) p,
+        if (!p.builtIn && (allProfiles || hosts.any((h) => h.profileId == p.id)))
+          p,
     ];
     final profileIds = {
       for (final p in [...UnlockProfile.builtIns, ...profiles]) p.id,
     };
-    final file = ConfigFile(
+    return ConfigFile(
       exportedAt: now ?? DateTime.now(),
       profiles: profiles,
       hosts: [
@@ -160,13 +179,7 @@ final class ConfigTransfer {
           ),
       ],
     );
-    return ConfigExport(
-      bytes: file.encode(),
-      hosts: hosts.length,
-      profiles: profiles.length,
-      unreadable: rows.length - hosts.length,
-    );
-  });
+  }
 
   /// Parses strictly (throws [FormatException]) and plans against the current data.
   Future<ImportPlan> preview(Uint8List bytes) async {
@@ -175,15 +188,17 @@ final class ConfigTransfer {
   }
 
   /// The plan for one host from a host code; its key and passphrase are relinked as in [preview].
-  Future<ImportPlan> previewHost(ConfigHost host, {DateTime? now}) async =>
-      _plan(
-        ConfigFile(
-          exportedAt: now ?? DateTime.now(),
-          profiles: const [],
-          hosts: [host],
-        ),
-        await _snapshot(),
-      );
+  Future<ImportPlan> previewHost(ConfigHost host, {DateTime? now}) => plan(
+    ConfigFile(
+      exportedAt: now ?? DateTime.now(),
+      profiles: const [],
+      hosts: [host],
+    ),
+  );
+
+  /// Plans a parsed file against the current data.
+  Future<ImportPlan> plan(ConfigFile file) async =>
+      _plan(file, await _snapshot());
 
   /// Writes the plan in one transaction; pinned keys only when [trustPins].
   Future<int> apply(ImportPlan plan, {required bool trustPins}) =>
@@ -243,7 +258,7 @@ final class ConfigTransfer {
         existingProfiles.add(p.name);
         continue;
       }
-      final name = _freeName(p.name, names);
+      final name = freeImportName(p.name, names);
       if (name != p.name) renamed.add((from: p.name, to: name));
       names.add(name);
       final created = p.copyWith(id: newId(), name: name, builtIn: false);
@@ -379,12 +394,14 @@ final class ConfigTransfer {
       a.successRegex == b.successRegex &&
       a.failureRegex == b.failureRegex;
 
-  static String _freeName(String name, List<String> taken) {
-    bool free(String n) => !taken.any((t) => sameLabel(t, n));
-    if (free(name)) return name;
-    for (var i = 1; ; i++) {
-      final candidate = i == 1 ? '$name (imported)' : '$name (imported $i)';
-      if (free(candidate)) return candidate;
-    }
+}
+
+/// [name], or with a suffix when one of [taken] is the same label.
+String freeImportName(String name, List<String> taken) {
+  bool free(String n) => !taken.any((t) => sameLabel(t, n));
+  if (free(name)) return name;
+  for (var i = 1; ; i++) {
+    final candidate = i == 1 ? '$name (imported)' : '$name (imported $i)';
+    if (free(candidate)) return candidate;
   }
 }

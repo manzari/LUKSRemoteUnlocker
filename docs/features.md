@@ -34,7 +34,7 @@ What LUKS Remote Unlocker does today, and what is planned. The reasons behind th
 - Import an existing private key from a file, by pasting it or by scanning a QR code: OpenSSH (Ed25519, RSA, ECDSA), PEM RSA or EC, with or without a key passphrase. The key is decrypted once and stored in the vault.
 - Show the public key as an `authorized_keys` line, copy it, share it or show it as a QR code.
 - One key can serve many hosts. The key's page lists the hosts that use it.
-- A private key is never shown or exported again.
+- A private key is never shown. It leaves the app only when its server is sent to another device, see below.
 
 ### Disk passphrases
 
@@ -84,6 +84,22 @@ These two steps are the only ones that change the server, and the tool asks befo
 
 **Form.** One Bash script for Debian and Ubuntu, run as root in a terminal, which draws the codes in the terminal with `qrencode` and writes no image file. A new key needs `openssl`.
 
+### Transfer one server to another device
+
+One app hands a single server to another: the host with its settings, the SSH key it uses, and its disk passphrases. Other servers and their credentials are not part of the transfer. It runs over QR codes from screen to camera, so it needs no network, no cable and no other app.
+
+- **Scope.** One host per transfer: its addresses, pinned host key and other settings, its unlock profile, its SSH key with the private half, its passphrase and the passphrases of its single disks. To move several servers, the transfer is repeated for each.
+- **Sending.** "Send to another device" on the page of a host asks for the fingerprint, face or password again, then shows the warning below. The QR codes appear only after the user has confirmed it, and the screen closes when the vault locks.
+- **Receiving.** "Scan QR code" on the "New host" screen opens the in-app scanner. After the last code the app shows what it is about to import, and on confirmation stores the key and the passphrases in its own vault and adds the host, all or nothing. A key that is already stored (same fingerprint) and a passphrase that is already stored (same label, same content) are used as they are. A label that is taken by something else gets "(imported)" added. A host whose name exists is not imported.
+- **Not encrypted.** The codes carry the private key and the passphrases in clear. Anyone who sees or films the screen during the transfer has them. There is no PIN and no password on the transfer.
+- **Warning.** Before the codes appear, the app says that they contain the private key and the disk passphrases of this server unprotected, and that the transfer must happen where nobody else and no camera can see the screen: no public place, no shared office, no window behind the phone, no video call or screen sharing.
+- **Several codes.** The payload is compressed and split into codes of at most 600 bytes, which a phone reads easily from another screen. The sending device shows the codes one after another with "Previous" and "Next", each with its number and the total, and the receiving phone scans them in any order and shows which are still missing. A code of another transfer is refused. A damaged code fails the whole transfer, and nothing is imported.
+- **Secret handling.** The codes exist only on the screen, which blocks screenshots like the rest of the app. Nothing is written to a file, and the codes are gone when the screen is closed. On the receiving phone the scanned data stays in memory until it is in the vault, then it is overwritten.
+- **Independent vaults.** The secrets are encrypted again under the receiving phone's own vault key. The two phones share no vault key, fingerprint or recovery password.
+- **Platforms.** Receiving needs the scanner: Android, and iOS once that build is finished. The Linux desktop app can send.
+
+After a transfer both devices hold the same SSH key and the same passphrases, so they cannot be revoked separately on that server. The setup guide recommends one key per device for this reason.
+
 ### Unlock profiles
 
 - A profile is the command that unlocks a server. The built-in one is `cryptroot-unlock` for Debian and Ubuntu.
@@ -129,22 +145,6 @@ Servers: Debian and Ubuntu with `dropbear-initramfs`.
 - The exit status is `0` only if every selected host ended Unlocked or Already up, so the tool fits into scripts.
 
 ## Planned
-
-### Transfer one server to another device
-
-One app hands a single server to another: the host with its settings, the SSH key it uses, and its disk passphrases. Other servers and their credentials are not part of the transfer. It runs over QR codes from screen to camera, so it needs no network, no cable and no other app.
-
-- **Scope.** One host per transfer: its addresses, pinned host key and other settings, its unlock profile, its SSH key with the private half, its passphrase and the passphrases of its single disks. To move several servers, the transfer is repeated for each.
-- **Sending.** "Send to another device" on the host asks for the fingerprint, face or password, then shows the warning below. The QR codes appear only after the user has confirmed it.
-- **Receiving.** "Scan QR code" under "Add host" opens the in-app scanner. After the last code the app shows what it is about to import, stores the key and the passphrases in its own vault and adds the host. A key or passphrase that already exists is handled as in the configuration import.
-- **Not encrypted.** The codes carry the private key and the passphrases in clear. Anyone who sees or films the screen during the transfer has them. There is no PIN and no password on the transfer.
-- **Warning.** Before the codes appear, the app says that they contain the private key and the disk passphrases of this server unprotected, and that the transfer must happen where nobody else and no camera can see the screen: no public place, no shared office, no window behind the phone, no video call or screen sharing.
-- **Several codes.** A payload too large for one code is split. The sending phone shows the codes one after another, each with its number and the total, and the receiving phone scans them in any order and shows how many are still missing. A damaged or missing code fails the whole transfer, and nothing is imported.
-- **Secret handling.** The codes exist only on the screen, which blocks screenshots like the rest of the app. Nothing is written to a file, and the codes are gone when the screen is closed. On the receiving phone the scanned data stays in memory until it is in the vault, then it is overwritten.
-- **Independent vaults.** The secrets are encrypted again under the receiving phone's own vault key. The two phones share no vault key, fingerprint or recovery password.
-- **Platforms.** Receiving needs the scanner: Android, and iOS once that build is finished. The Linux desktop app can send.
-
-After a transfer both devices hold the same SSH key and the same passphrases, so they cannot be revoked separately on that server. The setup guide recommends one key per device for this reason.
 
 ### Later
 

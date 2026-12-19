@@ -181,8 +181,8 @@ class _KeyImportScreenState extends ConsumerState<KeyImportScreen> {
           children: [
             const Text(
               'Import an OpenSSH private key (Ed25519, RSA or ECDSA). It is '
-              'decrypted once and stored in the vault; it is never shown or '
-              'exported again.',
+              'decrypted once and stored in the vault; it is never shown '
+              'again.',
             ),
             const SizedBox(height: 16),
             TextFormField(

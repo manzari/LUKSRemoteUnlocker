@@ -125,6 +125,19 @@ final class ConfigFile {
   Uint8List encode() =>
       utf8.encode('${const JsonEncoder.withIndent('  ').convert(toJson())}\n');
 
+  /// Like [decode] for JSON that is already parsed.
+  static ConfigFile fromJson(Object? json) {
+    try {
+      return _read(json);
+    } on FormatException {
+      rethrow;
+    } on Object {
+      throw const FormatException(
+        'The file is not a valid configuration export.',
+      );
+    }
+  }
+
   /// Strict: any problem throws a [FormatException] with a message fit for the UI.
   static ConfigFile decode(Uint8List bytes) {
     if (bytes.length > maxConfigFileBytes) {

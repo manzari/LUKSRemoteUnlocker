@@ -4,7 +4,7 @@ import 'dart:typed_data';
 import 'package:luks_remote_unlocker/scan/qr_camera.dart';
 import 'package:luks_remote_unlocker/scan/qr_decoder.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:qr/qr.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 
 /// A camera frame that shows [content] as a QR code, [scale] pixels per module.
 LumaFrame qrFrame(

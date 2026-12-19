@@ -9,7 +9,7 @@ import '../common/label_dialog.dart';
 import '../common/messages.dart';
 import '../vault/unlock.dart';
 
-/// Public parts only; the private key is never shown or exported.
+/// Public parts only; the private key is never shown.
 class KeyDetailScreen extends ConsumerStatefulWidget {
   const KeyDetailScreen({super.key, required this.keyId});
 
