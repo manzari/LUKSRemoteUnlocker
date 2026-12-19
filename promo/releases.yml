@@ -1,4 +1,14 @@
 # Releases, newest first. A test keeps the first entry equal to the app version.
+- version: "0.5.0"
+  date: "2026-12-19"
+  notes:
+    - "Scan a QR code to import an SSH key or a disk passphrase."
+    - "A setup tool for the server checks the setup and shows a host code; scanning it adds the host with its key pinned."
+    - "Send one server with its key and passphrases to another device over QR codes."
+    - "Armed watch: unlock the chosen hosts again after every reboot, until a time limit."
+    - "Unlock profiles that answer a prompt, with presets for Fedora and RHEL, Arch and ZFS (not yet tested on real servers)."
+    - "Boot checks over HTTP, HTTPS and ping."
+    - "Encrypted full backup of hosts, keys and passphrases, protected by a password."
 - version: "0.3.0"
   date: "2026-12-05"
   notes:
