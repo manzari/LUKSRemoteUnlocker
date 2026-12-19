@@ -81,6 +81,21 @@ workflows:
             --target-track production \
             --release-status "$RELEASE_STATUS"
 
+  android-promote-internal-production:
+    name: Android promote internal test to production
+    instance_type: linux_x2
+    max_build_duration: 10
+    environment: *promote_environment
+    scripts:
+      - name: Promote the latest internal release
+        script: |
+          google-play tracks promote-release \
+            --credentials @env:GCLOUD_SERVICE_ACCOUNT_CREDENTIALS \
+            --package-name "$PACKAGE_NAME" \
+            --source-track internal \
+            --target-track production \
+            --release-status "$RELEASE_STATUS"
+
   ios-release:
     name: iOS release
     instance_type: mac_mini_m2
