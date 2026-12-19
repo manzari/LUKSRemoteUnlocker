@@ -1,0 +1,9 @@
+FROM debian:trixie-slim
+ARG DEBIAN_FRONTEND=noninteractive
+
+# A server as luks-unlock-setup expects it, plus the tools of server/test.sh.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends \
+      dropbear-initramfs cryptsetup-bin qrencode openssl openssh-client iproute2 \
+      jq xxd shellcheck \
+ && rm -rf /var/lib/apt/lists/*

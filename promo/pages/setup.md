@@ -77,6 +77,22 @@ Under **Hosts**, tap **Add host** and enter:
 - the passphrase from step 4,
 - the fingerprint from step 5. Without it, the app shows the key on the first connect and asks you to compare it.
 
+## Shortcut: the setup tool
+
+The script `server/luks-unlock-setup` from the [source repository](https://git.hauptstadt.monster/manzari/LUKSRemoteUnlocker) covers steps 2 and 4 to 6. Copy it to the server and run it as root; it needs `qrencode` and `openssl`.
+
+```sh
+./luks-unlock-setup check
+```
+
+reads the setup and reports each point as passed or failed, with the fix for a failed one. It changes nothing.
+
+```sh
+./luks-unlock-setup device
+```
+
+creates a new SSH key and a new passphrase in a LUKS key slot of its own, asks before each of the two changes, and shows each once as a QR code in the terminal. It ends with the host code. In the app, scan the key and the passphrase under **Credentials**, then the host code under **Hosts**, **Add host**, **Scan QR code**. The host arrives with its address, port and pinned host key. Rebuild the initramfs afterwards (step 3).
+
 ## 7. Reboot and unlock
 
 Reboot the server, then tap its lock in the app, or **Unlock all**. For each server the app

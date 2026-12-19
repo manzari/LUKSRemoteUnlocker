@@ -6,6 +6,10 @@ import 'package:unlock_core/unlock_core.dart';
 const String configFormat = 'luks-remote-unlocker-config';
 const int configFormatVersion = 1;
 
+/// One host in a QR code, as the server setup tool shows it.
+const String hostCodeFormat = 'luks-remote-unlocker-host';
+const int hostCodeVersion = 1;
+
 /// Exports are a few KiB; anything larger is refused before parsing.
 const int maxConfigFileBytes = 1024 * 1024;
 
@@ -145,6 +149,36 @@ final class ConfigFile {
         'The file is not a valid configuration export.',
       );
     }
+  }
+}
+
+/// The host of a host code; throws a [FormatException] with a message fit for the UI.
+ConfigHost decodeHostCode(Uint8List bytes) {
+  Object? json;
+  try {
+    json = jsonDecode(utf8.decode(bytes));
+  } on Object {
+    json = null;
+  }
+  if (json is! Map<String, Object?> || json['format'] != hostCodeFormat) {
+    throw const FormatException('This code does not hold a host.');
+  }
+  final version = json['version'];
+  if (version is int && version > hostCodeVersion) {
+    throw const FormatException(
+      'This host code was made for a newer version of the app.',
+    );
+  }
+  try {
+    if (version != hostCodeVersion) _fail('the format version', 'is not known');
+    final root = _Obj(json, 'the code', const {'format', 'version', 'host'});
+    return _readHost(_Obj(root.value('host'), 'the host', _hostFields));
+  } on FormatException catch (e) {
+    throw FormatException(
+      e.message.replaceFirst('configuration export', 'host code'),
+    );
+  } on Object {
+    throw const FormatException('This host code cannot be read.');
   }
 }
 

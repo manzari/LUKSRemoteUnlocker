@@ -29,7 +29,7 @@ Servers: Debian and Ubuntu with `dropbear-initramfs`.
 
 ## Server setup
 
-The server needs Dropbear in its initramfs, started with `cryptroot-unlock` as the forced command. [docs/server-setup.md](docs/server-setup.md) has the four steps.
+The server needs Dropbear in its initramfs, started with `cryptroot-unlock` as the forced command. [docs/server-setup.md](docs/server-setup.md) has the steps. The script [server/luks-unlock-setup](server/luks-unlock-setup) checks a server and shows QR codes that add it, with a new SSH key and passphrase, to the app.
 
 ## Install
 
@@ -62,6 +62,7 @@ Everything runs in Docker (`tool/Dockerfile.dart`, `tool/Dockerfile.flutter`, `t
 | --- | --- |
 | `make test` | Analysis and tests for `unlock_core`, `unlock_cli` and the app |
 | `make test-core` / `test-cli` / `test-app` | Same for one package; `ARGS="test/x_test.dart"` narrows the run |
+| `make test-setup` | Self-test of `server/luks-unlock-setup` in a Debian container |
 | `make cli` | Builds `build/luks-unlock` and its `build/luks-unlock.NOTICES.txt` |
 | `make apk` | Debug Android APK |
 | `make apk-release` | Signed release APK; needs `app/android/key.properties` |

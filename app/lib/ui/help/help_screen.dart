@@ -129,6 +129,23 @@ class HelpScreen extends StatelessWidget {
             'be revoked by removing its line. Run update-initramfs -u again '
             'after changing that file.',
           ),
+          heading('5. The setup tool'),
+          const Text(
+            'The script server/luks-unlock-setup from the source repository '
+            'checks the setup. Run it as root on the server; it changes '
+            'nothing:',
+          ),
+          code('./luks-unlock-setup check'),
+          const Text(
+            'It also creates the SSH key and the passphrase for one device, '
+            'asks before each change and shows each once as a QR code, '
+            'followed by the host code:',
+          ),
+          code('./luks-unlock-setup device'),
+          const Text(
+            'Scan the key and the passphrase under Credentials, then the '
+            'host code under Hosts, Add host, Scan QR code.',
+          ),
           section('When a run stops'),
           result(
             'Pre-boot timeout',

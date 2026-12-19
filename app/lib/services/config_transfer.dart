@@ -174,6 +174,17 @@ final class ConfigTransfer {
     return _plan(file, await _snapshot());
   }
 
+  /// The plan for one host from a host code; its key and passphrase are relinked as in [preview].
+  Future<ImportPlan> previewHost(ConfigHost host, {DateTime? now}) async =>
+      _plan(
+        ConfigFile(
+          exportedAt: now ?? DateTime.now(),
+          profiles: const [],
+          hosts: [host],
+        ),
+        await _snapshot(),
+      );
+
   /// Writes the plan in one transaction; pinned keys only when [trustPins].
   Future<int> apply(ImportPlan plan, {required bool trustPins}) =>
       _db.transaction(() async {

@@ -1,0 +1,557 @@
+#!/usr/bin/env bash
+# Setup tool for LUKS Remote Unlocker: checks a Debian or Ubuntu server and shows QR codes for the app.
+set -euo pipefail
+umask 077
+
+ROOT=${LUKS_SETUP_ROOT:-}
+FAILED=0
+
+usage() {
+	cat <<'EOF'
+Usage: luks-unlock-setup [command] [options]
+
+Commands:
+  check     Report whether this server is ready for remote unlock (default).
+            Changes nothing.
+  host      Show the QR code that adds this server to the app.
+  device    Create the credentials for one device, each shown once as a QR
+            code: an SSH key and a passphrase in a LUKS key slot of its own.
+            Asks before each change, then shows the host code.
+
+Options:
+  --name NAME          Name of the host in the app (default: the host name).
+  --address ADDRESS    Pre-boot address; may be given several times
+                       (default: the initramfs IP setting, else the current
+                       addresses of this server).
+  --post-port PORT     SSH port of the booted system (default: from sshd).
+  --label LABEL        Label of the new key and passphrase (default: NAME).
+  --device PATH        LUKS device that gets the new key slot; may be given
+                       several times (default: the devices under /).
+  -h, --help           Show this help.
+EOF
+}
+
+die() {
+	echo "luks-unlock-setup: $*" >&2
+	exit 1
+}
+
+ok() { printf '  [ok]   %s\n' "$1"; }
+bad() {
+	printf '  [FAIL] %s\n' "$1"
+	[ $# -lt 2 ] || printf '         Fix: %s\n' "$2"
+	FAILED=$((FAILED + 1))
+}
+note() { printf '         %s\n' "$1"; }
+
+# ---- Reading the setup -------------------------------------------------------
+
+dropbear_dir() {
+	if [ -d "$ROOT/etc/dropbear/initramfs" ]; then
+		echo "$ROOT/etc/dropbear/initramfs"
+	else
+		echo "$ROOT/etc/dropbear-initramfs"
+	fi
+}
+
+dropbear_conf() {
+	local dir
+	dir=$(dropbear_dir)
+	if [ -f "$dir/dropbear.conf" ]; then echo "$dir/dropbear.conf"; else echo "$dir/config"; fi
+}
+
+dropbear_options() {
+	local conf
+	conf=$(dropbear_conf)
+	[ -f "$conf" ] || return 0
+	# The file is a shell fragment that update-initramfs sources as root too.
+	(
+		set +eu
+		DROPBEAR_OPTIONS=
+		# shellcheck disable=SC1090
+		. "$conf" >/dev/null 2>&1
+		printf '%s' "$DROPBEAR_OPTIONS"
+	)
+}
+
+# option_value FLAG WORD...: the value of the last "-F value" or "-Fvalue".
+option_value() {
+	local flag=$1 value='' word
+	shift
+	while [ $# -gt 0 ]; do
+		word=$1
+		shift
+		case $word in
+		"$flag")
+			[ $# -gt 0 ] || break
+			value=$1
+			shift
+			;;
+		"$flag"?*) value=${word#"$flag"} ;;
+		esac
+	done
+	printf '%s' "$value"
+}
+
+preboot_port() {
+	local options value
+	options=$(dropbear_options)
+	# shellcheck disable=SC2086
+	value=$(option_value -p $options)
+	printf '%s' "${value##*:}"
+}
+
+forced_command() {
+	local options
+	options=$(dropbear_options)
+	# shellcheck disable=SC2086
+	option_value -c $options
+}
+
+authorized_keys_file() { echo "$(dropbear_dir)/authorized_keys"; }
+
+authorized_key_count() {
+	local file
+	file=$(authorized_keys_file)
+	[ -f "$file" ] || {
+		echo 0
+		return
+	}
+	grep -cEv '^[[:space:]]*(#|$)' "$file" || true
+}
+
+initramfs_ip() {
+	local value='' file line
+	for file in "$ROOT/etc/initramfs-tools/initramfs.conf" "$ROOT"/etc/initramfs-tools/conf.d/*; do
+		[ -f "$file" ] || continue
+		line=$(grep -E '^[[:space:]]*(export[[:space:]]+)?IP=' "$file" | tail -n1) || true
+		[ -n "$line" ] || continue
+		value=${line#*IP=}
+		value=${value%\"}
+		value=${value#\"}
+		value=${value%\'}
+		value=${value#\'}
+	done
+	if [ -z "$value" ]; then
+		for file in "$ROOT/etc/default/grub" "$ROOT/proc/cmdline"; do
+			[ -f "$file" ] || continue
+			line=$(grep -oE '(^|[[:space:]"])ip=[^[:space:]"]+' "$file" | tail -n1) || true
+			[ -z "$line" ] || value=${line#*ip=}
+		done
+	fi
+	printf '%s' "$value"
+}
+
+initrd_file() {
+	if [ -n "${LUKS_SETUP_INITRD:-}" ]; then
+		echo "$LUKS_SETUP_INITRD"
+	else
+		echo "$ROOT/boot/initrd.img-$(uname -r)"
+	fi
+}
+
+# The host key the app will see: Ed25519 first, as the client prefers it.
+host_key_file() {
+	local dir type
+	dir=$(dropbear_dir)
+	for type in ed25519 ecdsa rsa; do
+		if [ -f "$dir/dropbear_${type}_host_key" ]; then
+			echo "$dir/dropbear_${type}_host_key"
+			return
+		fi
+	done
+}
+
+hex_to_bytes() {
+	local hex=$1 escaped='' i
+	for ((i = 0; i < ${#hex}; i += 2)); do escaped+="\\x${hex:i:2}"; done
+	printf '%b' "$escaped"
+}
+
+bytes_to_hex() { od -An -v -tx1 | tr -d ' \n'; }
+
+# public_line KEYFILE: "type base64" of a Dropbear host key.
+public_line() {
+	dropbearkey -y -f "$1" 2>/dev/null | awk '$1 ~ /^(ssh-|ecdsa-)/ { print $1, $2; exit }'
+}
+
+# fingerprint BASE64: SHA256 fingerprint as ssh-keygen -l prints it.
+fingerprint() {
+	local digest
+	digest=$(printf '%s' "$1" | base64 -d | sha256sum | cut -d' ' -f1)
+	printf 'SHA256:%s' "$(hex_to_bytes "$digest" | base64 | tr -d '=\n')"
+}
+
+dropbear_version() {
+	dropbear -V 2>&1 | grep -oE '[0-9]{4}\.[0-9]+' | head -n1 || true
+}
+
+# Dropbear before 2020.79 signs with RSA host keys only in a way the app refuses by default.
+rsa_needs_legacy() {
+	local version
+	version=$(dropbear_version)
+	[ -n "$version" ] || return 1
+	[ "$(printf '%s\n2020.79\n' "$version" | sort -V | head -n1)" != 2020.79 ]
+}
+
+luks_devices() {
+	if [ -n "${LUKS_SETUP_DEVICES:-}" ]; then
+		# shellcheck disable=SC2086
+		printf '%s\n' $LUKS_SETUP_DEVICES
+		return
+	fi
+	local source
+	source=$(findmnt -no SOURCE / 2>/dev/null) || return 0
+	source=${source%%\[*}
+	[ -b "$source" ] || return 0
+	lsblk -rspno NAME,FSTYPE "$source" 2>/dev/null | awk '$2 == "crypto_LUKS" { print $1 }'
+}
+
+# ---- Check -------------------------------------------------------------------
+
+run_check() {
+	local id='' like='' devices port command count ip initrd conf keys keyfile type dir
+	FAILED=0
+	echo "Checking this server for remote unlock:"
+
+	if [ -f "$ROOT/etc/os-release" ]; then
+		# shellcheck disable=SC1091
+		id=$(. "$ROOT/etc/os-release" && echo "${ID:-}")
+		# shellcheck disable=SC1091
+		like=$(. "$ROOT/etc/os-release" && echo "${ID_LIKE:-}")
+	fi
+	case " $id $like " in
+	*" debian "* | *" ubuntu "*) ok "Distribution: $id" ;;
+	*) bad "Distribution: ${id:-unknown} is not Debian or Ubuntu" "this tool knows Debian and Ubuntu only." ;;
+	esac
+
+	devices=$(luks_devices)
+	if [ -n "$devices" ]; then
+		ok "Encrypted root disk: $(echo "$devices" | tr '\n' ' ')"
+	else
+		bad "No LUKS device found under /" "remote unlock needs a LUKS-encrypted root disk; name it with --device if it was not detected."
+	fi
+
+	dir=$(dropbear_dir)
+	if command -v dropbear >/dev/null 2>&1 && [ -d "$dir" ]; then
+		ok "dropbear-initramfs is installed"
+	else
+		bad "dropbear-initramfs is not installed" "apt install dropbear-initramfs"
+	fi
+
+	conf=$(dropbear_conf)
+	port=$(preboot_port)
+	command=$(forced_command)
+	if [ -n "$port" ]; then
+		ok "Dropbear listens on port $port"
+	else
+		bad "The Dropbear options name no port" "set DROPBEAR_OPTIONS=\"-p 2222 -s -j -k -I 180 -c cryptroot-unlock\" in $conf"
+	fi
+	case $command in
+	cryptroot-unlock | */cryptroot-unlock) ok "Dropbear forces the command $command" ;;
+	*) bad "The Dropbear options do not force cryptroot-unlock" "add -c cryptroot-unlock to DROPBEAR_OPTIONS in $conf" ;;
+	esac
+
+	keys=$(authorized_keys_file)
+	count=$(authorized_key_count)
+	if [ "$count" -gt 0 ]; then
+		ok "$keys holds $count key(s)"
+	else
+		bad "$keys holds no key" "add the public key of the app there, or run: luks-unlock-setup device"
+	fi
+
+	ip=$(initramfs_ip)
+	case $ip in
+	none | off) bad "The initramfs network is switched off (IP=$ip)" "set IP=dhcp or a fixed address in /etc/initramfs-tools/initramfs.conf" ;;
+	'') ok "Initramfs network: no IP setting, so it asks for an address by DHCP" ;;
+	*) ok "Initramfs network: IP=$ip" ;;
+	esac
+
+	initrd=$(initrd_file)
+	if [ ! -f "$initrd" ]; then
+		bad "No initramfs at $initrd" "update-initramfs -u"
+	elif { [ -f "$conf" ] && [ "$conf" -nt "$initrd" ]; } || { [ -f "$keys" ] && [ "$keys" -nt "$initrd" ]; }; then
+		bad "The initramfs is older than the Dropbear configuration or authorized_keys" "update-initramfs -u"
+	else
+		ok "The initramfs is newer than the Dropbear configuration and authorized_keys"
+	fi
+
+	keyfile=$(host_key_file)
+	if [ -z "$keyfile" ]; then
+		bad "No Dropbear host key in $dir" "dpkg-reconfigure dropbear-initramfs"
+	else
+		type=$(public_line "$keyfile" | cut -d' ' -f1)
+		if [ "$type" = ssh-rsa ] && rsa_needs_legacy; then
+			bad "The only pre-boot host key is RSA on a Dropbear that the app accepts with the legacy switch only" \
+				"dropbearkey -t ecdsa -f $dir/dropbear_ecdsa_host_key, then update-initramfs -u"
+		else
+			ok "Pre-boot host key: ${type:-unreadable}"
+		fi
+	fi
+
+	if [ "$FAILED" -eq 0 ]; then
+		echo "Ready for remote unlock."
+	else
+		echo "$FAILED point(s) failed."
+	fi
+}
+
+# ---- QR codes ----------------------------------------------------------------
+
+require_qrencode() {
+	command -v qrencode >/dev/null 2>&1 || die "qrencode is missing; install it with: apt install qrencode"
+}
+
+# show_code TITLE: draws the QR code of stdin in the terminal; nothing is written to a file.
+show_code() {
+	echo
+	echo "$1"
+	qrencode -t ANSIUTF8 -m 2
+}
+
+# After a secret code: wait, then wipe the terminal and its scrollback.
+hide_code() {
+	local reply
+	read -r -p "Press Enter when the app has scanned the code. The screen is then cleared. " reply || true
+	printf '\033[2J\033[3J\033[H'
+}
+
+confirm() {
+	local reply
+	read -r -p "$1 [y/N] " reply || true
+	case $reply in
+	y | Y | yes | YES) return 0 ;;
+	*) return 1 ;;
+	esac
+}
+
+json_string() {
+	local text=$1
+	case $text in
+	*[$'\001'-$'\037']*) die "names and labels must not contain control characters" ;;
+	esac
+	text=${text//\\/\\\\}
+	text=${text//\"/\\\"}
+	printf '"%s"' "$text"
+}
+
+current_addresses() {
+	command -v ip >/dev/null 2>&1 || return 0
+	ip -o -4 addr show scope global 2>/dev/null | awk '{ sub(/\/.*/, "", $4); print $4 }'
+}
+
+sshd_port() {
+	local port=''
+	if command -v sshd >/dev/null 2>&1; then
+		port=$(sshd -T 2>/dev/null | awk '$1 == "port" { print $2; exit }') || true
+	fi
+	printf '%s' "${port:-22}"
+}
+
+# host_code: the JSON of this server, in the host format of the configuration export.
+# Uses NAME, ADDRESSES, POST_PORT and, when set, KEY_LABEL KEY_PUBLIC PASS_LABEL.
+host_code() {
+	local port keyfile line type blob legacy=false addresses='' address ip key=null passphrase=null
+	port=$(preboot_port)
+	[ -n "$port" ] || die "the Dropbear options name no port; run the check first"
+	keyfile=$(host_key_file)
+	[ -n "$keyfile" ] || die "no Dropbear host key found; run the check first"
+	line=$(public_line "$keyfile")
+	type=${line%% *}
+	blob=${line#* }
+	[ -n "$blob" ] || die "the Dropbear host key cannot be read"
+	if [ "$type" = ssh-rsa ] && rsa_needs_legacy; then legacy=true; fi
+
+	if [ ${#ADDRESSES[@]} -eq 0 ]; then
+		ip=$(initramfs_ip)
+		case $ip in
+		[0-9]*.*) ADDRESSES=("${ip%%:*}") ;;
+		*) mapfile -t ADDRESSES < <(current_addresses) ;;
+		esac
+	fi
+	[ ${#ADDRESSES[@]} -gt 0 ] || die "no address found; name one with --address"
+	for address in "${ADDRESSES[@]}"; do
+		addresses+="${addresses:+,}{\"host\":$(json_string "$address"),\"port\":$port}"
+	done
+
+	if [ -n "${KEY_PUBLIC:-}" ]; then
+		key="{\"label\":$(json_string "$KEY_LABEL"),\"type\":\"ssh-ed25519\",\"publicKey\":$(json_string "ssh-ed25519 $KEY_PUBLIC"),\"fingerprint\":\"$(fingerprint "$KEY_PUBLIC")\"}"
+	fi
+	if [ -n "${PASS_LABEL:-}" ]; then
+		passphrase="{\"label\":$(json_string "$PASS_LABEL")}"
+	fi
+
+	printf '{"format":"luks-remote-unlocker-host","version":1,"host":{'
+	printf '"name":%s,"group":null,"preboot":[%s],"user":"root",' "$(json_string "$NAME")" "$addresses"
+	printf '"sshKey":%s,"passphrase":%s,"diskPassphrases":{},' "$key" "$passphrase"
+	printf '"profile":"debian-cryptroot-unlock","postbootHost":null,"postbootPort":%s,' "$POST_PORT"
+	printf '"postbootCheck":"ssh-hostkey","waitTimeoutSeconds":600,"bootTimeoutSeconds":300,'
+	printf '"prebootKey":{"type":"%s","fingerprint":"%s"},"postbootKey":null,' "$type" "$(fingerprint "$blob")"
+	printf '"legacyAlgorithms":%s,"enabled":true}}' "$legacy"
+}
+
+show_host_code() {
+	local json
+	json=$(host_code)
+	printf '%s' "$json" | show_code "Host code for \"$NAME\". In the app: Hosts, Add host, Scan QR code."
+	echo "The code holds no secret: name, addresses, ports and the pre-boot host key fingerprint."
+}
+
+# ---- Credentials for one device ----------------------------------------------
+
+u32() { printf '%08x' "$1"; }
+ssh_string() { printf '%s%s' "$(u32 $((${#1} / 2)))" "$1"; }
+text_hex() { printf '%s' "$1" | bytes_to_hex; }
+
+# new_key COMMENT: sets KEY_PUBLIC (base64 blob) and KEY_PEM (OpenSSH private key).
+# The key exists in the memory of this shell only; no file is written.
+new_key() {
+	local der seed public check type_hex public_blob private pad=1 pem_hex
+	command -v openssl >/dev/null 2>&1 || die "openssl is missing; install it with: apt install openssl"
+	der=$(openssl genpkey -algorithm ed25519 -outform DER | bytes_to_hex)
+	[ ${#der} -eq 96 ] || die "openssl did not create an Ed25519 key"
+	seed=${der:32}
+	public=$(hex_to_bytes "$der" | openssl pkey -inform DER -pubout -outform DER | bytes_to_hex)
+	public=${public: -64}
+	check=$(head -c 4 /dev/urandom | bytes_to_hex)
+	type_hex=$(text_hex ssh-ed25519)
+	public_blob="$(ssh_string "$type_hex")$(ssh_string "$public")"
+	private="$check$check$public_blob$(ssh_string "$seed$public")$(ssh_string "$(text_hex "$1")")"
+	while [ $(((${#private} / 2) % 8)) -ne 0 ]; do
+		private+=$(printf '%02x' "$pad")
+		pad=$((pad + 1))
+	done
+	pem_hex="$(text_hex openssh-key-v1)00$(ssh_string "$(text_hex none)")$(ssh_string "$(text_hex none)")$(ssh_string '')$(u32 1)$(ssh_string "$public_blob")$(ssh_string "$private")"
+	KEY_PUBLIC=$(hex_to_bytes "$public_blob" | base64 -w 0)
+	KEY_PEM="-----BEGIN OPENSSH PRIVATE KEY-----
+$(hex_to_bytes "$pem_hex" | base64 -w 70)
+-----END OPENSSH PRIVATE KEY-----"
+}
+
+create_key() {
+	local keys
+	keys=$(authorized_keys_file)
+	confirm "Create an SSH key for this device and add its public key to $keys?" || return 0
+	[ -d "$(dirname "$keys")" ] || die "$(dirname "$keys") is missing; install dropbear-initramfs first"
+	new_key "$LABEL"
+	if [ -s "$keys" ] && [ -n "$(tail -c1 "$keys")" ]; then echo >>"$keys"; fi
+	printf 'ssh-ed25519 %s %s\n' "$KEY_PUBLIC" "$LABEL" >>"$keys"
+	chmod 600 "$keys"
+	KEY_LABEL=$LABEL
+	NEEDS_INITRAMFS=1
+	echo "Added the public key to $keys."
+	printf '%s\n' "$KEY_PEM" | show_code "Private key \"$LABEL\". In the app: Credentials, Add key, Import existing key, Scan QR code."
+	KEY_PEM=
+	echo "This is the only time the private key is shown. It was not written to this server."
+	hide_code
+}
+
+key_slots() { cryptsetup luksDump "$1" | awk '/^Key Slot [0-9]+: ENABLED/ { print $3 } /^  [0-9]+: luks2/ { print $1 }' | tr -d ':' | sort -n | tr '\n' ' '; }
+
+create_passphrase() {
+	local devices device passphrase before after slot added=0
+	devices=$(luks_devices)
+	[ -n "$devices" ] || {
+		echo "No LUKS device found; name it with --device. No passphrase was created."
+		return 0
+	}
+	confirm "Create a passphrase and add it in a new key slot of $(echo "$devices" | tr '\n' ' ')?" || return 0
+	passphrase=$(LC_ALL=C tr -dc 'a-hjkmnp-z2-9' </dev/urandom | head -c 30 | sed 's/.\{5\}/&-/g; s/-$//') || true
+	[ ${#passphrase} -eq 35 ] || die "could not create a random passphrase"
+	for device in $devices; do
+		before=$(key_slots "$device")
+		echo "cryptsetup asks for a passphrase that already opens $device:"
+		# The new passphrase reaches cryptsetup through a pipe, never through a file or an argument.
+		if cryptsetup luksAddKey "$device" <(printf '%s' "$passphrase"); then
+			after=$(key_slots "$device")
+			slot=$(comm -13 <(tr ' ' '\n' <<<"$before" | sort) <(tr ' ' '\n' <<<"$after" | sort) | head -n1)
+			echo "Added key slot ${slot:-?} on $device. To revoke it later: cryptsetup luksKillSlot $device ${slot:-SLOT}"
+			added=$((added + 1))
+		else
+			echo "No key slot was added on $device."
+		fi
+	done
+	if [ "$added" -eq 0 ]; then
+		passphrase=
+		return 0
+	fi
+	PASS_LABEL=$LABEL
+	printf '%s' "$passphrase" | show_code "Passphrase. In the app: Credentials, Add passphrase, Scan QR code. Label it: $LABEL"
+	passphrase=
+	echo "This is the only time the passphrase is shown. The host code names it by the label \"$LABEL\"."
+	hide_code
+}
+
+# ---- Main --------------------------------------------------------------------
+
+COMMAND=check
+NAME=
+LABEL=
+POST_PORT=
+ADDRESSES=()
+DEVICES=()
+KEY_LABEL=
+KEY_PUBLIC=
+KEY_PEM=
+PASS_LABEL=
+NEEDS_INITRAMFS=0
+
+while [ $# -gt 0 ]; do
+	case $1 in
+	check | host | device) COMMAND=$1 ;;
+	--name | --address | --post-port | --label | --device)
+		[ $# -ge 2 ] || die "$1 needs a value"
+		case $1 in
+		--name) NAME=$2 ;;
+		--address) ADDRESSES+=("$2") ;;
+		--post-port) POST_PORT=$2 ;;
+		--label) LABEL=$2 ;;
+		--device) DEVICES+=("$2") ;;
+		esac
+		shift
+		;;
+	-h | --help)
+		usage
+		exit 0
+		;;
+	*)
+		usage >&2
+		exit 2
+		;;
+	esac
+	shift
+done
+
+[ "$(id -u)" -eq 0 ] || die "run this tool as root"
+[ ${#DEVICES[@]} -eq 0 ] || LUKS_SETUP_DEVICES="${DEVICES[*]}"
+[ -n "$NAME" ] || NAME=$(hostname -s 2>/dev/null || hostname)
+[ -n "$LABEL" ] || LABEL=$NAME
+[ -n "$POST_PORT" ] || POST_PORT=$(sshd_port)
+case $POST_PORT in
+'' | *[!0-9]*) die "--post-port needs a number" ;;
+esac
+
+case $COMMAND in
+check)
+	run_check
+	[ "$FAILED" -eq 0 ]
+	;;
+host)
+	require_qrencode
+	run_check
+	echo
+	show_host_code
+	;;
+device)
+	require_qrencode
+	run_check
+	echo
+	create_key
+	create_passphrase
+	show_host_code
+	if [ "$NEEDS_INITRAMFS" -eq 1 ]; then
+		echo
+		echo "The new SSH key works after the initramfs is rebuilt. Run now: update-initramfs -u"
+	fi
+	;;
+esac

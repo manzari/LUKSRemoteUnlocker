@@ -7,6 +7,7 @@ import '../../data/ids.dart';
 import '../../providers.dart';
 import '../common/messages.dart';
 import '../vault/unlock.dart';
+import 'host_scan.dart';
 
 const int defaultPrebootPort = 2222;
 
@@ -217,6 +218,12 @@ class _HostFormScreenState extends ConsumerState<HostFormScreen> {
     }
   }
 
+  /// A scanned host is added as a whole, so the form closes afterwards.
+  Future<void> _scan() async {
+    final added = await scanHost(context, ref);
+    if (added && mounted) Navigator.pop(context);
+  }
+
   Future<void> _delete() async {
     final ok = await confirm(
       context,
@@ -306,6 +313,19 @@ class _HostFormScreenState extends ConsumerState<HostFormScreen> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
           children: [
+            if (_isNew && ref.watch(qrCameraProvider).available)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: OutlinedButton.icon(
+                    key: const ValueKey('host-scan'),
+                    onPressed: _saving ? null : _scan,
+                    icon: const Icon(Icons.qr_code_scanner),
+                    label: const Text('Scan QR code'),
+                  ),
+                ),
+              ),
             if (_formError case final e?)
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),

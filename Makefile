@@ -22,12 +22,12 @@ IN_FLUTTER = $(RUN) -v $(FLUTTER_HOME_VOLUME):/home/dev $(FLUTTER_IMAGE)
 IN_DART_TTY = $(RUN) -it -v $(DART_HOME_VOLUME):/home/dev $(DART_IMAGE)
 IN_FLUTTER_TTY = $(RUN) -it -v $(FLUTTER_HOME_VOLUME):/home/dev $(FLUTTER_IMAGE)
 
-.PHONY: help images image-dart image-flutter image-emulator test test-core test-cli test-app test-bench test-app-bench \
+.PHONY: help images image-dart image-flutter image-emulator test test-core test-cli test-app test-setup test-bench test-app-bench \
 	test-android-bench cli apk apk-release linux icons shell-dart shell-flutter run-dart run-flutter bench-up bench-down clean require-signing \
 	promo promo-up promo-shots promo-feature promo-store
 
 help:
-	@echo "Targets: test test-core test-cli test-app test-bench test-app-bench test-android-bench cli apk apk-release linux icons"
+	@echo "Targets: test test-core test-cli test-app test-setup test-bench test-app-bench test-android-bench cli apk apk-release linux icons"
 	@echo "         shell-dart shell-flutter run-dart CMD=... run-flutter CMD=... bench-up bench-down images clean"
 	@echo "         promo promo-up promo-shots promo-feature promo-store"
 
@@ -41,7 +41,7 @@ image-flutter:
 	@docker image inspect $(FLUTTER_IMAGE) >/dev/null 2>&1 || echo "Building $(FLUTTER_IMAGE) image (first build takes 15+ minutes)..."
 	@$(BUILD_IMAGE) -t $(FLUTTER_IMAGE) -f tool/Dockerfile.flutter tool >/dev/null
 
-test: test-core test-cli test-app
+test: test-core test-cli test-app test-setup
 
 test-core: image-dart
 	$(IN_DART) bash -ec 'dart pub get; cd packages/unlock_core; dart analyze --fatal-infos; dart test $(ARGS)'
@@ -51,6 +51,12 @@ test-cli: image-dart
 
 test-app: image-flutter
 	$(IN_FLUTTER) bash -ec 'cd app; flutter pub get; flutter analyze; flutter test $(ARGS)'
+
+# The server setup tool against a Debian container with a LUKS image file; FIXTURES=1 refreshes app/test/fixtures.
+SETUP_IMAGE := luks-unlocker-setup
+test-setup:
+	@docker build -q $(DOCKER_BUILD_OPTS) -t $(SETUP_IMAGE) -f tool/Dockerfile.setup tool >/dev/null
+	docker run --rm -v "$(CURDIR)":/work -w /work $(if $(FIXTURES),-e WRITE_FIXTURES=/work/app/test/fixtures) $(SETUP_IMAGE) bash server/test.sh
 
 cli: image-dart
 	$(IN_DART) bash -ec 'dart pub get; mkdir -p build; dart compile exe packages/unlock_cli/bin/luks_unlock.dart -o build/luks-unlock; dart tool/cli_notices.dart'

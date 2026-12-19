@@ -59,6 +59,31 @@ A private key or a disk passphrase gets onto the phone without passing through a
 
 `qrencode -t ANSIUTF8 -r unlock_ed25519`, run in the folder of the key, draws the code in the terminal and writes no image file.
 
+### Setup tool for the server
+
+`server/luks-unlock-setup` runs on the server, checks whether the server is ready for remote unlock, and shows QR codes that the app scans. With it, a new host is added without typing an address, a fingerprint or a key.
+
+**Check.** `luks-unlock-setup check` reads the setup and reports each point as passed or failed, with the fix for a failed one. The check changes nothing on the server.
+
+- The distribution is Debian or Ubuntu, and the root disk is LUKS-encrypted.
+- `dropbear-initramfs` is installed.
+- The Dropbear options name a port and force `cryptroot-unlock` as the command.
+- The pre-boot `authorized_keys` file exists and holds at least one key.
+- The initramfs network is not switched off. Without an `IP=` setting it asks for an address by DHCP.
+- The initramfs is newer than the Dropbear configuration and the `authorized_keys` file. If it is older, `update-initramfs -u` has not run since the last change.
+- The pre-boot host key is of a type the app accepts without the legacy switch.
+
+**Host code.** `luks-unlock-setup host` shows a QR code with a JSON document that describes the host, in the format the configuration export uses for a host: name, pre-boot addresses and port, login user, post-boot port, and the pre-boot host key with its SHA-256 fingerprint. The code contains no secret. The app scans it with "Scan QR code" on the "New host" screen, shows what it is about to add, and adds the host after one confirmation. Because the fingerprint is read on the server itself, the host key is pinned from the start and the first connection needs no confirmation.
+
+**Credential codes.** `luks-unlock-setup device` creates the credentials for one device and shows each as a QR code, as the setup guide recommends: one SSH key per device and a LUKS key slot of its own.
+
+- A new Ed25519 key. The tool adds the public key to the pre-boot `authorized_keys` file and shows the private key as a code once. The private key exists in the memory of the script only and is never written to the server's disk.
+- A new random passphrase in a LUKS key slot of its own, shown as a code once. `cryptsetup` itself asks for an existing passphrase; the tool does not see it.
+
+These two steps are the only ones that change the server, and the tool asks before each. After each secret code it clears the terminal. The host code that follows names the key and the passphrase by their labels, so a host scanned after them is ready to unlock. The initramfs still has to be rebuilt with `update-initramfs -u`; the tool says so and leaves it to you.
+
+**Form.** One Bash script for Debian and Ubuntu, run as root in a terminal, which draws the codes in the terminal with `qrencode` and writes no image file. A new key needs `openssl`.
+
 ### Unlock profiles
 
 - A profile is the command that unlocks a server. The built-in one is `cryptroot-unlock` for Debian and Ubuntu.
@@ -104,33 +129,6 @@ Servers: Debian and Ubuntu with `dropbear-initramfs`.
 - The exit status is `0` only if every selected host ended Unlocked or Already up, so the tool fits into scripts.
 
 ## Planned
-
-Both features use the QR code scanner that is part of the app.
-
-### Setup tool for the server
-
-A tool that runs on the server, checks whether the server is ready for remote unlock, and shows QR codes that the app scans. With it, a new host is added without typing an address, a fingerprint or a key.
-
-**Check.** The tool reads the setup and reports each point as passed or failed, with the fix for a failed one. The check changes nothing on the server.
-
-- The distribution is Debian or Ubuntu, and the root disk is LUKS-encrypted.
-- `dropbear-initramfs` is installed.
-- The Dropbear options name a port and force `cryptroot-unlock` as the command.
-- The pre-boot `authorized_keys` file exists and holds at least one key.
-- The initramfs has a network configuration.
-- The initramfs is newer than the Dropbear configuration and the `authorized_keys` file. If it is older, `update-initramfs -u` has not run since the last change.
-- The pre-boot host key is of a type the app accepts without the legacy switch.
-
-**Host code.** A QR code with a JSON document that describes the host, in the format the configuration export uses for a host: name, pre-boot addresses and port, login user, post-boot address and port, and the pre-boot host key with its SHA-256 fingerprint. The code contains no secret. The app scans it from "Add host", shows what it is about to add, and adds the host after one confirmation. Because the fingerprint is read on the server itself, the host key is pinned from the start and the first connection needs no confirmation.
-
-**Credential codes.** On request the tool also creates the credentials for one device and shows each as a QR code, as the setup guide recommends: one SSH key per device and a LUKS key slot of its own.
-
-- A new Ed25519 key. The tool adds the public key to the pre-boot `authorized_keys` file and shows the private key as a code once. The private key is never written to the server's disk.
-- A new random passphrase in a LUKS key slot of its own, shown as a code once.
-
-These two steps are the only ones that change the server, and the tool asks before each. The host code names the key and the passphrase by their labels, so a host scanned after them is ready to unlock.
-
-**Form.** One script for Debian and Ubuntu, run as root in a terminal, which draws the codes in the terminal and writes no image file.
 
 ### Transfer one server to another device
 
